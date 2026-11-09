@@ -21,6 +21,8 @@ import { usePresenceStore } from '../../store/presence.store';
 import { AppRoutes } from '../../constants/routes';
 import { Avatar } from '../common/Avatar';
 import { ActiveNowStoryBar } from '../common/ActiveNowStoryBar';
+import { MovingStripeBanner } from '../common/MovingStripeBanner';
+import { useCompanyTickerItems } from '../../hooks/useCompanyTickerItems';
 import { NewChatModal } from '../conversation/NewChatModal';
 import { useSwipeTabs } from '../navigation/SwipeableTabs';
 import {
@@ -49,6 +51,7 @@ export function AdminInboxView() {
 
   const currentUser = useAuthStore((s) => s.user);
   const initData = useAuthStore((s) => s.initData);
+  const tickerItems = useCompanyTickerItems();
   const activeUsers = usePresenceStore((s) => s.activeUsers);
   const roleContext = initData?.roleContext as AdminRoleContext | undefined;
 
@@ -407,6 +410,18 @@ export function AdminInboxView() {
             </Text>
           </View>
         </View>
+
+        {/* Thin Live Updates Slider Banner */}
+        {tickerItems.length > 0 && (
+          <View style={{ paddingHorizontal: 16, marginBottom: 8 }}>
+            <MovingStripeBanner
+              items={tickerItems}
+              badgeLabel="UPDATES"
+              badgeIcon="megaphone"
+              durationMs={34000}
+            />
+          </View>
+        )}
 
         {/* Global Search Bar */}
         <View style={styles.searchBarWrap}>

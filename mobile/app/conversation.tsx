@@ -42,10 +42,13 @@ import {
   VideoPlayerModal,
   CustomerPointsCard,
   NetworkStatusBar,
+  MovingStripeBanner,
   useToast,
 } from '../src/components/common/index';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { VoiceNoteBubble } from '../src/components/conversation/VoiceNoteBubble';
+import { ActiveVoiceRecorderBar } from '../src/components/conversation/ActiveVoiceRecorderBar';
+import { useCompanyTickerItems } from '../src/hooks/useCompanyTickerItems';
 import {
   resolveMediaUrl,
   formatChatBubbleTimestamp,
@@ -395,9 +398,14 @@ export default function UniversalConversationScreen() {
 
   // Voice recording state
   const [recording, setRecording] = useState<any>(null);
+  const recordingRef = useRef<any>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingDuration, setRecordingDuration] = useState(0);
+  const recordingStartTimeRef = useRef<number>(0);
   const recordingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // Thin announcement / communication slider items
+  const companyTickerItems = useCompanyTickerItems();
 
   const isCustomer = currentUser?.role === 'CUSTOMER';
   const isAdminOrSuperAdmin = currentUser?.role === 'ADMIN' || currentUser?.role === 'SUPER_ADMIN';
@@ -694,12 +702,16 @@ export default function UniversalConversationScreen() {
   // Cleanup audio recording on unmount
   useEffect(() => {
     return () => {
-      if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
-      if (recording) {
-        recording.stopAndUnloadAsync().catch(() => {});
+      if (recordingTimerRef.current) {
+        clearInterval(recordingTimerRef.current);
+        recordingTimerRef.current = null;
+      }
+      if (recordingRef.current) {
+        recordingRef.current.stop().catch(() => {});
+        recordingRef.current = null;
       }
     };
-  }, [recording]);
+  }, []);
 
   // Filter & match indices for in-thread search
   const matchingIndices = useMemo(() => {
@@ -973,13 +985,19 @@ export default function UniversalConversationScreen() {
 
       const { recording: newRecording } = await AudioHelper.createRecordingAsync();
 
+      recordingRef.current = newRecording;
       setRecording(newRecording);
       setIsRecording(true);
       setRecordingDuration(0);
+      recordingStartTimeRef.current = Date.now();
 
+      if (recordingTimerRef.current) {
+        clearInterval(recordingTimerRef.current);
+      }
       recordingTimerRef.current = setInterval(() => {
-        setRecordingDuration((prev) => prev + 1);
-      }, 1000);
+        const elapsed = Math.floor((Date.now() - recordingStartTimeRef.current) / 1000);
+        setRecordingDuration(elapsed);
+      }, 500);
     } catch (err: any) {
       console.warn('[conversation] Start recording error:', err?.message);
       Alert.alert('Recording Failed', 'Could not start audio recording.');
@@ -987,27 +1005,37 @@ export default function UniversalConversationScreen() {
   };
 
   const cancelVoiceRecording = async () => {
-    if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
     setIsRecording(false);
     setRecordingDuration(0);
-    if (recording) {
+    const rec = recordingRef.current || recording;
+    recordingRef.current = null;
+    setRecording(null);
+    if (rec) {
       try {
-        await recording.stop();
+        await rec.stop();
       } catch {}
-      setRecording(null);
     }
   };
 
   const stopAndSendVoiceRecording = async () => {
-    if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
-    if (!recording) return;
+    if (recordingTimerRef.current) {
+      clearInterval(recordingTimerRef.current);
+      recordingTimerRef.current = null;
+    }
+    const rec = recordingRef.current || recording;
+    recordingRef.current = null;
+    setRecording(null);
+    setIsRecording(false);
+
+    if (!rec) return;
 
     try {
-      await recording.stop();
-      const uri = recording.uri;
-      setIsRecording(false);
-      setRecording(null);
-
+      await rec.stop();
+      const uri = rec.uri;
       if (uri) {
         await processAndUploadFile(uri, `voice-note-${Date.now()}.m4a`, 'audio/m4a', 'VOICE');
       }
@@ -1295,6 +1323,18 @@ export default function UniversalConversationScreen() {
           </View>
         )}
       </SafeAreaView>
+
+      {/* Thin Announcement / Update Slider Banner */}
+      {companyTickerItems.length > 0 && (
+        <View style={{ paddingHorizontal: 10, paddingVertical: 3 }}>
+          <MovingStripeBanner
+            items={companyTickerItems}
+            badgeLabel="UPDATES"
+            badgeIcon="flash"
+            durationMs={38000}
+          />
+        </View>
+      )}
 
       {/* Messages Scroll Area */}
       <KeyboardAvoidingView
@@ -2060,42 +2100,12 @@ export default function UniversalConversationScreen() {
           }}
         >
           {isRecording ? (
-            /* Voice Recording Active Mode */
-            <View
-              style={[
-                styles.recordingBar,
-                {
-                  backgroundColor: colors.glass.background,
-                  borderTopColor: colors.border.default,
-                },
-              ]}
-            >
-              <Pressable
-                onPress={cancelVoiceRecording}
-                style={[styles.recordCancelBtn, { backgroundColor: colors.status.error + '20' }]}
-              >
-                <Ionicons name="trash-outline" size={20} color={colors.status.error} />
-              </Pressable>
-
-              <View style={styles.recordingTimerWrap}>
-                <View style={styles.recordingDot} />
-                <Text
-                  style={[
-                    styles.recordingTimerText,
-                    { color: colors.text.primary, fontFamily: typography.fontFamily.bold },
-                  ]}
-                >
-                  Recording: {formatSeconds(recordingDuration)}
-                </Text>
-              </View>
-
-              <Pressable
-                onPress={stopAndSendVoiceRecording}
-                style={[styles.recordSendBtn, { backgroundColor: colors.primary.default }]}
-              >
-                <Ionicons name="checkmark" size={22} color={themeColors.white} />
-              </Pressable>
-            </View>
+            /* Voice Recording Active Mode with Animated Soundwave & Stopwatch */
+            <ActiveVoiceRecorderBar
+              durationSeconds={recordingDuration}
+              onCancel={cancelVoiceRecording}
+              onSend={stopAndSendVoiceRecording}
+            />
           ) : (
             /* Normal Message Input Mode */
             (() => {
