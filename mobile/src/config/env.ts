@@ -40,6 +40,7 @@ export const CUSTOMER_SUPPORT_CONFIG = {
  * Fallback LAN IP for physical device testing when Expo hostUri is unavailable.
  */
 const DEV_LAN_IP = '192.168.1.67';
+export const DEFAULT_PUBLIC_TUNNEL_URL = 'https://salty-planets-thank.loca.lt';
 export const DEV_PORT = 3000;
 export const API_PREFIX = '/api/v1';
 
@@ -113,9 +114,9 @@ function resolveInitialDevHost(): string {
 let activeDevHost = resolveInitialDevHost();
 
 // Production or Standalone APK backend host:
-// - Defaults to your machine's LAN IP so standalone APKs on physical phones can connect to your local backend over Wi-Fi.
-// - Or pass EXPO_PUBLIC_API_URL when building for a deployed cloud server.
-const STANDALONE_HOST = process.env.EXPO_PUBLIC_API_URL || `http://${DEV_LAN_IP}:${DEV_PORT}`;
+// - Defaults to your public tunnel / cloud URL so standalone APKs on physical phones anywhere can connect over any network.
+// - Or pass EXPO_PUBLIC_API_URL when building for a custom deployed cloud server.
+const STANDALONE_HOST = process.env.EXPO_PUBLIC_API_URL || DEFAULT_PUBLIC_TUNNEL_URL;
 
 export const API_CONFIG: {
   baseUrl: string;
@@ -145,12 +146,27 @@ export function setActiveDevHost(host: string): void {
   API_CONFIG.socketUrl = `http://${host}:${DEV_PORT}`;
 }
 
+/**
+ * Updates the backend URL dynamically at runtime (used when tester enters a custom tunnel or cloud server URL).
+ */
+export function setCustomServerUrl(rawUrl: string): void {
+  const cleanUrl = rawUrl.trim().replace(/\/+$/, '');
+  if (!cleanUrl) return;
+  API_CONFIG.baseUrl = `${cleanUrl}${API_PREFIX}`;
+  API_CONFIG.socketUrl = cleanUrl;
+}
+
+export function getCurrentServerHost(): string {
+  return API_CONFIG.socketUrl;
+}
+
 export const STORAGE_KEYS = {
-  AUTH_TOKEN:      '@comms/auth_token',
-  REFRESH_TOKEN:   '@comms/refresh_token',
-  THEME_OVERRIDE:  '@comms/theme_override',
-  ONBOARDING_DONE: '@comms/onboarding_done',
-  LAST_ACTIVE_ROLE:'@comms/last_active_role',
+  AUTH_TOKEN:         '@comms/auth_token',
+  REFRESH_TOKEN:      '@comms/refresh_token',
+  THEME_OVERRIDE:     '@comms/theme_override',
+  ONBOARDING_DONE:    '@comms/onboarding_done',
+  LAST_ACTIVE_ROLE:   '@comms/last_active_role',
+  CUSTOM_SERVER_URL:  '@comms/custom_server_url',
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

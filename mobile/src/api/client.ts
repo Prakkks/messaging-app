@@ -19,6 +19,7 @@ import {
   DEV_PORT,
   API_PREFIX,
   setActiveDevHost,
+  setCustomServerUrl,
 } from '../config/env';
 import * as TokenService from '../services/token.service';
 import { socketService } from '../services/socket.service';
@@ -31,22 +32,50 @@ import type { TokenPair, ApiSuccessResponse } from '../types/index';
 export const apiClient: AxiosInstance = axios.create({
   baseURL: API_CONFIG.baseUrl,
   timeout: API_CONFIG.timeoutMs,
-  headers: { 'Content-Type': 'application/json' },
+  headers: {
+    'Content-Type': 'application/json',
+    'bypass-tunnel-reminder': 'true',
+  },
 });
 
 // ── Public Unauthenticated API Client (Zero auth interceptors / Zero session termination) ──
 export const publicApiClient: AxiosInstance = axios.create({
   baseURL: API_CONFIG.baseUrl,
   timeout: 5_000,
-  headers: { 'Content-Type': 'application/json' },
+  headers: {
+    'Content-Type': 'application/json',
+    'bypass-tunnel-reminder': 'true',
+  },
 });
 
 // ── Standalone Refresh Client (Isolated to prevent recursive interceptor loops) ──
 const refreshClient: AxiosInstance = axios.create({
   baseURL: API_CONFIG.baseUrl,
   timeout: 10_000,
-  headers: { 'Content-Type': 'application/json' },
+  headers: {
+    'Content-Type': 'application/json',
+    'bypass-tunnel-reminder': 'true',
+  },
 });
+
+// ── Dynamic Custom Server URL Switcher ──────────────────────────────────────
+export function applyCustomBaseUrl(serverUrl: string): string {
+  const cleanUrl = serverUrl.trim().replace(/\/+$/, '');
+  setCustomServerUrl(cleanUrl);
+  const baseUrl = `${cleanUrl}${API_PREFIX}`;
+  resolvedDevBaseUrl = baseUrl;
+  apiClient.defaults.baseURL = baseUrl;
+  publicApiClient.defaults.baseURL = baseUrl;
+  refreshClient.defaults.baseURL = baseUrl;
+  return baseUrl;
+}
+
+// Auto-load saved custom server URL if previously configured by user/tester
+TokenService.getCustomServerUrl().then((savedUrl) => {
+  if (savedUrl) {
+    applyCustomBaseUrl(savedUrl);
+  }
+}).catch(() => {});
 
 // ── Parallel Dev Host Discovery & Auto-Failover (BlueStacks / Emulator / Physical Phone) ──
 let resolvedDevBaseUrl: string | null = null;

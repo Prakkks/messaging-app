@@ -158,3 +158,16 @@ export async function clearRememberedCredentials(): Promise<void> {
   ]);
 }
 
+export async function getCustomServerUrl(): Promise<string | null> {
+  return safeGetItem('config.customServerUrl');
+}
+
+export async function setStoredCustomServerUrl(url: string): Promise<void> {
+  if (!url || !url.trim()) {
+    await safeDeleteItem('config.customServerUrl');
+  } else {
+    await safeSetItem('config.customServerUrl', url.trim());
+  }
+}
+
+

@@ -10,12 +10,18 @@
     },
     "preview": {
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://salty-planets-thank.loca.lt"
+      },
       "android": {
         "buildType": "apk"
       }
     },
     "preview-debug": {
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://salty-planets-thank.loca.lt"
+      },
       "android": {
         "buildType": "apk",
         "gradleCommand": ":app:assembleDebug"
