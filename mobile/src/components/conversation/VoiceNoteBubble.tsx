@@ -1,14 +1,14 @@
 /**
  * VoiceNoteBubble.tsx
  * ─────────────────────────────────────────────────────────────────────────────
- * Audio Player Bubble for Voice Messages using expo-av.
+ * Audio Player Bubble for Voice Messages using expo-audio.
  * Supports play/pause, duration tracking, audio wave visualization, and clean unmount.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, Alert } from 'react-native';
+import React from 'react';
+import { View, Text, Pressable, StyleSheet, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AudioHelper } from '../../utils/audio';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useTheme } from '../../theme/index';
 
 interface VoiceNoteBubbleProps {
@@ -20,97 +20,36 @@ interface VoiceNoteBubbleProps {
 export function VoiceNoteBubble({ url, isMe, onLongPress }: VoiceNoteBubbleProps) {
   const { colors, typography, radius } = useTheme();
 
-  const [sound, setSound] = useState<any>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-  const [positionMillis, setPositionMillis] = useState(0);
-  const [durationMillis, setDurationMillis] = useState(0);
+  const player = useAudioPlayer(url);
+  const status = useAudioPlayerStatus(player);
 
-  const isMountedRef = useRef(true);
-
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-      if (sound) {
-        sound.unloadAsync().catch(() => {});
-      }
-    };
-  }, [sound]);
-
-  const handleTogglePlayback = async () => {
+  const handleTogglePlayback = () => {
     try {
-      if (!AudioHelper.isAvailable()) {
-        Alert.alert(
-          'Playback Unavailable',
-          'Voice playback requires a development or standalone build (not supported in Expo Go).'
-        );
-        return;
-      }
-
-      if (sound) {
-        if (isPlaying) {
-          await sound.pauseAsync();
-          if (isMountedRef.current) setIsPlaying(false);
-        } else {
-          // If finished, replay from start
-          if (positionMillis >= durationMillis && durationMillis > 0) {
-            await sound.replayAsync();
-          } else {
-            await sound.playAsync();
-          }
-          if (isMountedRef.current) setIsPlaying(true);
-        }
+      if (status.playing) {
+        player.pause();
       } else {
-        setIsLoading(true);
-        await AudioHelper.setAudioModeAsync({
-          allowsRecordingIOS: false,
-          playsInSilentModeIOS: true,
-        });
-
-        const { sound: newSound, status } = await AudioHelper.createSoundAsync(
-          { uri: url },
-          { shouldPlay: true },
-          (playbackStatus: any) => {
-            if (!playbackStatus.isLoaded) return;
-            if (isMountedRef.current) {
-              setPositionMillis(playbackStatus.positionMillis || 0);
-              setDurationMillis(playbackStatus.durationMillis || 0);
-              setIsPlaying(playbackStatus.isPlaying);
-
-              if (playbackStatus.didJustFinish) {
-                setIsPlaying(false);
-                setPositionMillis(0);
-              }
-            }
-          },
-        );
-
-        if (isMountedRef.current) {
-          setSound(newSound);
-          setIsPlaying(true);
-          if (status.isLoaded) {
-            setDurationMillis(status.durationMillis || 0);
-          }
+        if (status.duration > 0 && status.currentTime >= status.duration) {
+          player.seekTo(0);
         }
+        player.play();
       }
     } catch (err: any) {
       console.warn('[VoiceNoteBubble] Playback error:', err?.message);
-    } finally {
-      if (isMountedRef.current) {
-        setIsLoading(false);
-      }
     }
   };
 
-  const formatTime = (millis: number) => {
-    const totalSeconds = Math.floor(millis / 1000);
-    const mins = Math.floor(totalSeconds / 60);
-    const secs = totalSeconds % 60;
+  const formatTime = (seconds: number) => {
+    const totalSecs = Math.floor(seconds || 0);
+    const mins = Math.floor(totalSecs / 60);
+    const secs = totalSecs % 60;
     return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
   };
 
-  const progressPercent = durationMillis > 0 ? (positionMillis / durationMillis) * 100 : 0;
+  const currentTime = status.currentTime || 0;
+  const duration = status.duration || 0;
+  const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
+  const isPlaying = status.playing;
+  const isBuffering = status.isBuffering;
 
   return (
     <View style={styles.container}>
@@ -126,7 +65,7 @@ export function VoiceNoteBubble({ url, isMe, onLongPress }: VoiceNoteBubbleProps
           },
         ]}
       >
-        {isLoading ? (
+        {isBuffering ? (
           <ActivityIndicator size="small" color={isMe ? colors.text.inverse : colors.primary.default} />
         ) : (
           <Ionicons
@@ -173,7 +112,7 @@ export function VoiceNoteBubble({ url, isMe, onLongPress }: VoiceNoteBubbleProps
             },
           ]}
         >
-          {formatTime(positionMillis || durationMillis)}
+          {formatTime(currentTime || duration)}
         </Text>
       </View>
     </View>
@@ -214,4 +153,3 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
 });
-

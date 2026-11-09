@@ -192,7 +192,7 @@ export class DeviceNotificationService {
     } catch (err: any) {
       console.warn('[DeviceNotificationService] Push token registration skipped non-fatally:', err?.message);
     }
-  }
+  } 
 
   /**
    * Trigger an immediate heads-up pop-up notification on the physical device.

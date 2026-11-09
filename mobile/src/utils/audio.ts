@@ -1,73 +1,76 @@
 /**
- * audio.ts — Safe, Defensive Audio Helper for expo-av
+ * audio.ts — Modern Audio Helper using expo-audio (SDK 58)
  * ─────────────────────────────────────────────────────────────────────────────
- * Prevents top-level crashes in Expo Go where ExponentAV native binary is absent.
- * Gracefully reports availability and wraps audio recording & playback.
+ * Cross-platform audio management supporting recording, playback, and permissions.
+ * Fully compatible with React Native New Architecture (Fabric / TurboModules).
  */
 
-import { Alert } from 'react-native';
-
-let NativeAudio: any = null;
-let isAudioAvailable = false;
-
-try {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const av = require('expo-av');
-  if (av && av.Audio) {
-    NativeAudio = av.Audio;
-    isAudioAvailable = Boolean(av.Audio.Recording && av.Audio.Sound);
-  }
-} catch (err: any) {
-  console.warn('[Audio] expo-av is not supported in this runtime environment (e.g. Expo Go):', err?.message);
-}
+import {
+  AudioModule,
+  RecordingPresets,
+  requestRecordingPermissionsAsync,
+  getRecordingPermissionsAsync,
+  setAudioModeAsync,
+  createAudioPlayer,
+  type AudioPlayer,
+  type AudioRecorder,
+} from 'expo-audio';
+import { createRecordingOptions } from 'expo-audio/build/utils/options';
 
 export const AudioHelper = {
   isAvailable(): boolean {
-    return isAudioAvailable && NativeAudio !== null;
+    return Boolean(AudioModule);
   },
 
   async requestPermissionsAsync(): Promise<{ status: string; granted: boolean; canAskAgain: boolean }> {
-    if (!NativeAudio) {
-      return { status: 'denied', granted: false, canAskAgain: false };
-    }
     try {
-      return await NativeAudio.requestPermissionsAsync();
+      const res = await requestRecordingPermissionsAsync();
+      return {
+        status: res.status,
+        granted: res.granted,
+        canAskAgain: res.canAskAgain,
+      };
     } catch (e: any) {
       console.warn('[AudioHelper] requestPermissionsAsync failed:', e?.message);
       return { status: 'denied', granted: false, canAskAgain: false };
     }
   },
 
-  async setAudioModeAsync(mode: Record<string, any>): Promise<void> {
-    if (!NativeAudio) return;
+  async getPermissionsAsync(): Promise<{ status: string; granted: boolean; canAskAgain: boolean }> {
     try {
-      await NativeAudio.setAudioModeAsync(mode);
+      const res = await getRecordingPermissionsAsync();
+      return {
+        status: res.status,
+        granted: res.granted,
+        canAskAgain: res.canAskAgain,
+      };
+    } catch (e: any) {
+      console.warn('[AudioHelper] getPermissionsAsync failed:', e?.message);
+      return { status: 'denied', granted: false, canAskAgain: false };
+    }
+  },
+
+  async setAudioModeAsync(options?: { allowsRecording?: boolean; playsInSilentMode?: boolean }): Promise<void> {
+    try {
+      await setAudioModeAsync({
+        allowsRecording: options?.allowsRecording ?? false,
+        playsInSilentMode: options?.playsInSilentMode ?? true,
+      });
     } catch (e: any) {
       console.warn('[AudioHelper] setAudioModeAsync warning:', e?.message);
     }
   },
 
-  async createRecordingAsync(): Promise<{ recording: any }> {
-    if (!NativeAudio?.Recording) {
-      throw new Error('Audio recording is not supported in Expo Go. Please use a development build.');
-    }
-    const presets = NativeAudio.RecordingOptionsPresets?.HIGH_QUALITY ?? {};
-    return NativeAudio.Recording.createAsync(presets);
+  async createRecordingAsync(): Promise<{ recording: AudioRecorder }> {
+    const platformOptions = createRecordingOptions(RecordingPresets.HIGH_QUALITY);
+    const recording = new AudioModule.AudioRecorder(platformOptions);
+    await recording.prepareToRecordAsync();
+    recording.record();
+    return { recording };
   },
 
-  async createSoundAsync(
-    source: { uri: string },
-    initialStatus: Record<string, any>,
-    onPlaybackStatusUpdate?: (status: any) => void
-  ): Promise<{ sound: any; status: any }> {
-    if (!NativeAudio?.Sound) {
-      throw new Error('Audio playback is not supported in Expo Go. Please use a development build.');
-    }
-    return NativeAudio.Sound.createAsync(source, initialStatus, onPlaybackStatusUpdate);
-  },
-
-  get NativeAudio() {
-    return NativeAudio;
+  createPlayer(source: string | { uri: string }): AudioPlayer {
+    const uri = typeof source === 'string' ? source : source.uri;
+    return createAudioPlayer(uri);
   },
 };
-

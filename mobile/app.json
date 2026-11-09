@@ -13,7 +13,6 @@
     },
     "android": {
       "package": "com.lets.talk",
-      "usesCleartextTraffic": true,
       "permissions": [
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
@@ -62,12 +61,19 @@
         "expo-build-properties",
         {
           "android": {
+            "usesCleartextTraffic": true,
             "enableMinifyInReleaseBuilds": false,
             "extraProguardRules": "-dontwarn expo.modules.**\n-keep class expo.modules.** { *; }\n-dontwarn com.swmansion.reanimated.**\n-keep class com.swmansion.reanimated.** { *; }\n-dontwarn com.facebook.react.**\n-keep class com.facebook.react.** { *; }"
           }
         }
       ],
-      "expo-video"
+      "expo-video",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Let's Talk to access your microphone to record voice messages."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

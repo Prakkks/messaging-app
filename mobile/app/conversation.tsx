@@ -967,8 +967,8 @@ export default function UniversalConversationScreen() {
       }
 
       await AudioHelper.setAudioModeAsync({
-        allowsRecordingIOS: true,
-        playsInSilentModeIOS: true,
+        allowsRecording: true,
+        playsInSilentMode: true,
       });
 
       const { recording: newRecording } = await AudioHelper.createRecordingAsync();
@@ -992,7 +992,7 @@ export default function UniversalConversationScreen() {
     setRecordingDuration(0);
     if (recording) {
       try {
-        await recording.stopAndUnloadAsync();
+        await recording.stop();
       } catch {}
       setRecording(null);
     }
@@ -1003,8 +1003,8 @@ export default function UniversalConversationScreen() {
     if (!recording) return;
 
     try {
-      await recording.stopAndUnloadAsync();
-      const uri = recording.getURI();
+      await recording.stop();
+      const uri = recording.uri;
       setIsRecording(false);
       setRecording(null);
 
