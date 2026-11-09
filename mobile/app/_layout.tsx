@@ -1,0 +1,112 @@
+import { useFonts } from 'expo-font';
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import React, { useEffect } from 'react';
+import { View, Text, Pressable, Platform } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import 'react-native-reanimated';
+
+import { ThemeProvider, useTheme } from '../src/theme/index';
+import { ToastProvider } from '../src/components/common/Toast';
+import { useAuthStore } from '../src/store/auth.store';
+import { DeviceNotificationService } from '../src/services/device-notification.service';
+
+export { ErrorBoundary } from 'expo-router';
+
+// Initial route handling is managed by index.tsx and auth guards
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
+
+function RootStackNavigation() {
+  const { colors } = useTheme();
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background.primary }}>
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background.primary },
+          animation: Platform.OS === 'android' ? 'slide_from_right' : 'default',
+        }}
+      >
+        <Stack.Screen name="index"         options={{ headerShown: false }} />
+        <Stack.Screen name="(auth)"        options={{ headerShown: false }} />
+        <Stack.Screen name="(app)"         options={{ headerShown: false }} />
+        {/* Role-based floating tab navigators */}
+        <Stack.Screen name="(customer)"    options={{ headerShown: false }} />
+        <Stack.Screen name="(admin)"       options={{ headerShown: false }} />
+        <Stack.Screen name="(super-admin)" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)"        options={{ headerShown: false }} />
+        {/* Full-screen dedicated conversation thread */}
+        <Stack.Screen
+          name="conversation"
+          options={{
+            headerShown: false,
+            animation: Platform.OS === 'android' ? 'slide_from_right' : 'default',
+            contentStyle: { backgroundColor: colors.background.primary },
+          }}
+        />
+        <Stack.Screen name="notifications"       options={{ headerShown: false }} />
+        <Stack.Screen name="broadcast-compose"   options={{ headerShown: false }} />
+        <Stack.Screen name="broadcast-group"     options={{ headerShown: false }} />
+        <Stack.Screen name="broadcast-history"   options={{ headerShown: false }} />
+        <Stack.Screen name="modal"               options={{ presentation: 'modal' }} />
+      </Stack>
+    </View>
+  );
+}
+
+export default function RootLayout() {
+  const [loaded, error] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+  });
+
+  // Restore session from SecureStore on first mount
+  const restoreSession = useAuthStore((s) => s.restoreSession);
+
+  useEffect(() => {
+    if (error) {
+      console.warn('[RootLayout] Font load warning:', error);
+    }
+  }, [error]);
+
+  useEffect(() => {
+    if (loaded || error) {
+      DeviceNotificationService.init().catch(() => {});
+      restoreSession()
+        .catch(() => {})
+        .finally(() => {
+          SplashScreen.hideAsync().catch(() => {});
+        });
+    }
+  }, [loaded, error]);
+
+  // Safety fallback: ensure splash screen always hides even if network hangs
+  useEffect(() => {
+    const fallbackTimer = setTimeout(() => {
+      SplashScreen.hideAsync().catch(() => {});
+    }, 3500);
+    return () => clearTimeout(fallbackTimer);
+  }, []);
+
+  if (!loaded && !error) return null;
+
+  return (
+    <SafeAreaProvider style={{ flex: 1 }}>
+      <ThemeProvider>
+        <ToastProvider>
+          <RootStackNavigation />
+        </ToastProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}

@@ -1,0 +1,50 @@
+/**
+ * media.controller.ts
+ * ─────────────────────────────────────────────────────────────────────────────
+ * HTTP Controller for Media Uploads and Metadata Retrieval.
+ */
+
+import type { Request, Response, NextFunction } from 'express';
+import { HttpStatus } from '../../utils/HttpStatus.js';
+import { apiResponse } from '../../utils/ApiResponse.js';
+import { ApiError } from '../../utils/ApiError.js';
+import { createMediaAsset, getMediaAssetById } from './media.service.js';
+import { MediaType } from '../../models/types/enums.js';
+
+export async function uploadMediaHandler(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    if (!req.file) {
+      throw ApiError.badRequest('No file provided in "file" field');
+    }
+
+    const userId = req.user!.sub;
+    const requestedType = req.body?.type as MediaType | undefined;
+
+    const result = await createMediaAsset(userId, req.file, requestedType);
+    res.status(HttpStatus.CREATED).json(
+      apiResponse(HttpStatus.CREATED, 'Media uploaded successfully', result),
+    );
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getMediaMetadataHandler(
+  req: Request<{ id: string }>,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const id = req.params.id;
+    const result = await getMediaAssetById(id);
+    res.status(HttpStatus.OK).json(
+      apiResponse(HttpStatus.OK, 'Media metadata retrieved successfully', result),
+    );
+  } catch (err) {
+    next(err);
+  }
+}
