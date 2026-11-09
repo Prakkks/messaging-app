@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
 import { useTheme } from '../../../src/theme/index';
 import { useAuthStore } from '../../../src/store/auth.store';
@@ -64,11 +63,11 @@ export default function SuperAdminHome() {
 
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
         <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={[styles.scroll, { paddingHorizontal: spacing[5] }]} showsVerticalScrollIndicator={false}>
-          <Animated.View entering={FadeInDown.duration(500)}>
+          <View>
             <HomeHeader displayName={user.displayName} role={user.role} subtitle="Platform Overview" onLogout={logout} />
-          </Animated.View>
+          </View>
 
-          <Animated.View entering={FadeInUp.duration(500).delay(100)}>
+          <View>
             <Text style={[styles.sectionLabel, { fontFamily: typography.fontFamily.semiBold, color: colors.text.muted, marginBottom: spacing[3] }]}>
               MANAGEMENT
             </Text>
@@ -83,14 +82,14 @@ export default function SuperAdminHome() {
               gradient={[colors.palette.brand.adminDark, colors.palette.blue[700]]}
               onPress={comingSoon}
             />
-          </Animated.View>
+          </View>
 
-          <Animated.View entering={FadeInUp.duration(500).delay(200)} style={{ marginTop: spacing[6], gap: spacing[3] }}>
+          <View style={{ marginTop: spacing[6], gap: spacing[3] }}>
             <Text style={[styles.sectionLabel, { fontFamily: typography.fontFamily.semiBold, color: colors.text.muted }]}>QUICK ACTIONS</Text>
             <QuickAction icon="person-add-outline" label="Create Admin Account"   onPress={comingSoon} />
             <QuickAction icon="megaphone-outline"  label="Send Broadcast Message" onPress={comingSoon} />
             <QuickAction icon="bar-chart-outline"  label="Audit Logs"             onPress={comingSoon} />
-          </Animated.View>
+          </View>
         </ScrollView>
       </SafeAreaView>
     </View>

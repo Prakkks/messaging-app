@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
 import { useTheme } from '../../../src/theme/index';
 import { useAuthStore } from '../../../src/store/auth.store';
@@ -64,23 +63,23 @@ export default function AdminHome() {
 
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
         <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={[styles.scroll, { paddingHorizontal: spacing[5] }]} showsVerticalScrollIndicator={false}>
-          <Animated.View entering={FadeInDown.duration(500)}>
+          <View>
             <HomeHeader displayName={user.displayName} role={user.role} subtitle="Admin Panel" onLogout={logout} />
-          </Animated.View>
+          </View>
 
-          <Animated.View entering={FadeInUp.duration(500).delay(100)} style={{ flexDirection: 'row', gap: spacing[3], marginBottom: spacing[5] }}>
+          <View style={{ flexDirection: 'row', gap: spacing[3], marginBottom: spacing[5] }}>
             <StatCard icon="chatbubbles-outline" label="Open"    value="—" color={colors.status.success} />
             <StatCard icon="time-outline"        label="Pending" value="—" color={colors.status.warning} />
-          </Animated.View>
+          </View>
 
-          <Animated.View entering={FadeInUp.duration(500).delay(180)} style={{ gap: spacing[3] }}>
+          <View style={{ gap: spacing[3] }}>
             <Text style={[styles.sectionLabel, { fontFamily: typography.fontFamily.semiBold, color: colors.text.muted }]}>
               MANAGE
             </Text>
             <ActionButton icon="chatbubble-ellipses-outline" label="Conversations"  subtitle="View and respond to customer chats" onPress={comingSoon} />
             <ActionButton icon="people-outline"              label="Customers"       subtitle="Browse customer accounts"           onPress={comingSoon} />
             <ActionButton icon="document-text-outline"       label="Internal Notes"  subtitle="Private team notes"                 onPress={comingSoon} />
-          </Animated.View>
+          </View>
         </ScrollView>
       </SafeAreaView>
     </View>

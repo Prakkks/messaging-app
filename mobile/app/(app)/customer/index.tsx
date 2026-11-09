@@ -4,7 +4,6 @@ import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 
 import { useTheme } from '../../../src/theme/index';
 import { useAuthStore } from '../../../src/store/auth.store';
@@ -62,21 +61,21 @@ export default function CustomerHome() {
 
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
         <ScrollView keyboardShouldPersistTaps="always" contentContainerStyle={[styles.scroll, { paddingHorizontal: spacing[5] }]} showsVerticalScrollIndicator={false}>
-          <Animated.View entering={FadeInDown.duration(500)}>
+          <View>
             <HomeHeader displayName={user.displayName} role={user.role} subtitle={`ID: ${user.customerId}`} onLogout={handleLogout} />
-          </Animated.View>
+          </View>
 
-          <Animated.View entering={FadeInUp.duration(500).delay(100)} style={{ gap: spacing[3] }}>
+          <View style={{ gap: spacing[3] }}>
             <Text style={[styles.sectionLabel, { fontFamily: typography.fontFamily.semiBold, color: colors.text.muted }]}>YOUR ACCOUNT</Text>
             <InfoCard icon="person-circle-outline"    label="Display Name"    value={user.displayName} />
             <InfoCard icon="shield-checkmark-outline" label="Account Status"  value={user.accountStatus} />
-          </Animated.View>
+          </View>
 
-          <Animated.View entering={FadeInUp.duration(500).delay(200)} style={{ gap: spacing[3], marginTop: spacing[6] }}>
+          <View style={{ gap: spacing[3], marginTop: spacing[6] }}>
             <Text style={[styles.sectionLabel, { fontFamily: typography.fontFamily.semiBold, color: colors.text.muted }]}>SUPPORT</Text>
             <ActionButton icon="chatbubble-ellipses-outline" label="Your Support Chat" onPress={comingSoon} />
             <ActionButton icon="notifications-outline"       label="Notifications"     onPress={comingSoon} />
-          </Animated.View>
+          </View>
         </ScrollView>
       </SafeAreaView>
     </View>

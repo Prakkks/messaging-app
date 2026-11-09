@@ -52,13 +52,6 @@
       ],
       "expo-secure-store",
       [
-        "expo-notifications",
-        {
-          "icon": "./assets/images/icon.png",
-          "color": "#2563EB"
-        }
-      ],
-      [
         "expo-media-library",
         {
           "photosPermission": "Grant permission to save photos to your photo gallery.",

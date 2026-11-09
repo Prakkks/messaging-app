@@ -168,7 +168,13 @@ export class DeviceNotificationService {
    * Register push token with backend REST API if available.
    */
   static async registerPushTokenWithBackend(): Promise<void> {
+    // In standalone Android APKs without google-services.json, attempting to fetch an FCM token
+    // invokes FirebaseMessaging native bindings and terminates the process with IllegalStateException.
+    // Real-time messages, notifications, and alerts are fully handled via Socket.IO.
     try {
+      if (Platform.OS === 'android') {
+        return;
+      }
       const tokenResult = await Notifications.getExpoPushTokenAsync({
         projectId: 'd2d3d36b-5c63-4647-95af-25a77700b75a',
       }).catch((err) => {

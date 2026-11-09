@@ -1,4 +1,4 @@
-import { Redirect } from 'expo-router';
+import { Redirect, Slot } from 'expo-router';
 import { View, ActivityIndicator } from 'react-native';
 import { useAuthStore } from '../../src/store/auth.store';
 import { useTheme } from '../../src/theme/index';
@@ -13,7 +13,7 @@ export default function AppLayout() {
 
   if (status === 'loading') {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.palette.brand.darkBg }}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: colors.background.primary }}>
         <ActivityIndicator size="large" color={colors.primary.default} />
       </View>
     );
@@ -26,5 +26,10 @@ export default function AppLayout() {
   // Redirect authenticated user to their role-specific landing route
   const targetRoute = initData?.navigation?.defaultRoute ?? ROLE_DEFAULT_ROUTES[user.role];
 
-  return <Redirect href={targetRoute as any} />;
+  if (targetRoute) {
+    return <Redirect href={targetRoute as any} />;
+  }
+
+  return <Slot />;
 }
+

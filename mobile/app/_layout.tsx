@@ -10,12 +10,10 @@ import * as SplashScreen from 'expo-splash-screen';
 import React, { useEffect } from 'react';
 import { View, Text, Pressable, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import 'react-native-reanimated';
 
 import { ThemeProvider, useTheme } from '../src/theme/index';
 import { ToastProvider } from '../src/components/common/Toast';
 import { useAuthStore } from '../src/store/auth.store';
-import { DeviceNotificationService } from '../src/services/device-notification.service';
 
 export { ErrorBoundary } from 'expo-router';
 
@@ -81,7 +79,6 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (loaded || error) {
-      DeviceNotificationService.init().catch(() => {});
       restoreSession()
         .catch(() => {})
         .finally(() => {
