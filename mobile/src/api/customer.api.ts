@@ -92,4 +92,46 @@ export async function adjustCustomerPointsApi(
   return data.data;
 }
 
+export interface BulkAdjustPointsPayload {
+  action: 'ADD' | 'SUBTRACT';
+  points: number;
+  reason?: string;
+  negativePolicy?: 'SKIP' | 'CLAMP_TO_ZERO';
+  isAllCustomers?: boolean;
+  groupId?: string;
+  targetTier?: string;
+  minPoints?: number;
+  maxPoints?: number;
+  recipientIds?: string[];
+}
+
+export interface BulkPointsSkippedItem {
+  id: string;
+  displayName: string;
+  username: string;
+  currentPoints: number;
+}
+
+export interface BulkAdjustPointsResult {
+  action: 'ADD' | 'SUBTRACT';
+  points: number;
+  negativePolicy: 'SKIP' | 'CLAMP_TO_ZERO';
+  totalTargeted: number;
+  updatedCount: number;
+  clampedCount: number;
+  skippedCount: number;
+  alreadyZeroCount: number;
+  skippedCustomers: BulkPointsSkippedItem[];
+}
+
+export async function bulkAdjustCustomerPointsApi(
+  payload: BulkAdjustPointsPayload,
+): Promise<BulkAdjustPointsResult> {
+  const { data } = await apiClient.post<ApiSuccessResponse<BulkAdjustPointsResult>>(
+    CustomerEndpoint.BULK_POINTS,
+    payload,
+  );
+  return data.data;
+}
+
 

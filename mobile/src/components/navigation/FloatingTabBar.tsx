@@ -24,6 +24,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { useTheme, colors as themeColors } from '../../theme/index';
+import { getCasinoPalette } from '../../theme/casino';
+import { useAuthStore } from '../../store/auth.store';
+import { playCasinoChipSfx } from '../../utils/casinoSfx';
 
 export type IoniconsName = keyof typeof Ionicons.glyphMap;
 
@@ -70,7 +73,10 @@ export function FloatingTabBar({
   navigateToTab,
   badges = {},
 }: FloatingTabBarProps) {
-  const { colors, typography, radius } = useTheme();
+  const { colors, typography, radius, mode } = useTheme();
+  const userRole = useAuthStore((s) => s.user?.role);
+  const isCasinoCustomer = userRole === 'CUSTOMER';
+  const casino = getCasinoPalette(mode === 'dark');
   const insets = useSafeAreaInsets();
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
 
@@ -109,8 +115,8 @@ export function FloatingTabBar({
         style={[
           styles.glassPill,
           {
-            backgroundColor: colors.glass.background,
-            borderColor: colors.glass.border,
+            backgroundColor: isCasinoCustomer ? casino.tabBarBg : colors.glass.background,
+            borderColor: isCasinoCustomer ? casino.tabBarBorder : colors.glass.border,
             borderRadius: radius['3xl'] ?? 32,
           },
         ]}
@@ -119,7 +125,7 @@ export function FloatingTabBar({
         <View
           style={[
             styles.specularLine,
-            { backgroundColor: colors.glass.highlight },
+            { backgroundColor: isCasinoCustomer ? casino.goldPrimary : colors.glass.highlight, opacity: isCasinoCustomer ? 0.35 : 1 },
           ]}
         />
 
@@ -145,6 +151,9 @@ export function FloatingTabBar({
           const badgeVal = badges[route.name] ?? (typeof options?.tabBarBadge !== 'function' ? options?.tabBarBadge : undefined);
 
           const onPress = () => {
+            if (isCasinoCustomer && !isFocused) {
+              playCasinoChipSfx();
+            }
             if (navigation) {
               const event = navigation.emit({
                 type: 'tabPress',
@@ -182,8 +191,9 @@ export function FloatingTabBar({
             }
           };
 
-          const activeColor = colors.primary.default;
-          const inactiveColor = colors.text.muted;
+          const activeColor = isCasinoCustomer ? casino.tabBarActiveColor : colors.primary.default;
+          const inactiveColor = isCasinoCustomer ? casino.textMuted : colors.text.muted;
+          const activePillBg = isCasinoCustomer ? casino.tabBarActiveBg : colors.glass.activeTab;
           const fallbackIcon = isFocused ? fallbackInfo?.focused ?? 'radio-button-on' : fallbackInfo?.unfocused ?? 'radio-button-off';
 
           return (
@@ -204,7 +214,7 @@ export function FloatingTabBar({
                 style={[
                   styles.iconContainer,
                   isFocused && {
-                    backgroundColor: colors.glass.activeTab,
+                    backgroundColor: activePillBg,
                   },
                 ]}
               >

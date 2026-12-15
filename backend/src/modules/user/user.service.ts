@@ -44,12 +44,6 @@ export async function getOwnProfile(userId: string, callerRole: Role): Promise<R
   }
 
   const json = user.toJSON() as unknown as Record<string, unknown>;
-
-  // Customer cannot view admin-only notes
-  if (callerRole === Role.CUSTOMER) {
-    delete json['adminNotes'];
-  }
-
   return json;
 }
 
@@ -92,9 +86,6 @@ export async function updateOwnProfile(
   await user.save();
 
   const json = user.toJSON() as unknown as Record<string, unknown>;
-  if (callerRole === Role.CUSTOMER) {
-    delete json['adminNotes'];
-  }
   return json;
 }
 
@@ -171,9 +162,6 @@ export async function updateOwnAvatar(
   await user.save();
 
   const json = user.toJSON() as unknown as Record<string, unknown>;
-  if (callerRole === Role.CUSTOMER) {
-    delete json['adminNotes'];
-  }
   return json;
 }
 
@@ -193,9 +181,6 @@ export async function deleteOwnAvatar(
   await user.save();
 
   const json = user.toJSON() as unknown as Record<string, unknown>;
-  if (callerRole === Role.CUSTOMER) {
-    delete json['adminNotes'];
-  }
   return json;
 }
 
@@ -236,9 +221,10 @@ export async function listUsersDirectory(query: ListUsersDirectoryQuery): Promis
 }> {
   const pageNum = Math.max(1, Number(query.page) || 1);
   const limitNum = Math.max(1, Math.min(100, Number(query.limit) || 10));
-  const { role, search, accountStatus } = query;
+  const { role, search, accountStatus, minPoints, maxPoints } = query;
 
   const filter: Record<string, any> = {};
+  const andConditions: Record<string, any>[] = [];
 
   if (accountStatus) {
     filter.accountStatus = accountStatus;
@@ -259,12 +245,41 @@ export async function listUsersDirectory(query: ListUsersDirectoryQuery): Promis
 
   if (search && search.trim()) {
     const s = search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    filter.$or = [
-      { displayName: { $regex: s, $options: 'i' } },
-      { username:    { $regex: s, $options: 'i' } },
-      { customerId:  { $regex: s, $options: 'i' } },
-      { email:       { $regex: s, $options: 'i' } },
-    ];
+    andConditions.push({
+      $or: [
+        { displayName: { $regex: s, $options: 'i' } },
+        { username:    { $regex: s, $options: 'i' } },
+        { customerId:  { $regex: s, $options: 'i' } },
+        { email:       { $regex: s, $options: 'i' } },
+      ],
+    });
+  }
+
+  // Optional lower/upper points range filter
+  if (minPoints !== undefined || maxPoints !== undefined) {
+    const hasLower = minPoints !== undefined;
+    const hasUpper = maxPoints !== undefined;
+    const effectiveMin = hasLower ? minPoints : 0;
+
+    if (effectiveMin === 0 && hasUpper) {
+      andConditions.push({
+        $or: [
+          { customerPoints: { $gte: 0, $lte: maxPoints } },
+          { customerPoints: { $exists: false } },
+          { customerPoints: null },
+        ],
+      });
+    } else if (effectiveMin === 0 && !hasUpper) {
+      // minPoints=0 with no upper bound includes everyone (0+ or unset)
+    } else {
+      const rangeExpr: Record<string, number> = { $gte: effectiveMin };
+      if (hasUpper) rangeExpr.$lte = maxPoints!;
+      andConditions.push({ customerPoints: rangeExpr });
+    }
+  }
+
+  if (andConditions.length > 0) {
+    filter.$and = andConditions;
   }
 
   const skip = (pageNum - 1) * limitNum;
@@ -272,7 +287,7 @@ export async function listUsersDirectory(query: ListUsersDirectoryQuery): Promis
   // Base search filter without role constraint for tab counts
   const baseCountFilter: Record<string, any> = {};
   if (accountStatus) baseCountFilter.accountStatus = accountStatus;
-  if (filter.$or) baseCountFilter.$or = filter.$or;
+  if (andConditions.length > 0) baseCountFilter.$and = andConditions;
 
   const [users, total, totalCustomers, totalAdmins, totalSuperAdmins] = await Promise.all([
     User.find(filter)

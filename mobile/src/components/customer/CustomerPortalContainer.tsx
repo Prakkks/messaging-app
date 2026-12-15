@@ -4,6 +4,7 @@ import { NativeSwipeTabs, type SwipeTabItem } from '../navigation/NativeSwipeTab
 import { UnifiedProfileView } from '../profile/UnifiedProfileView';
 import { CustomerHomeView } from './CustomerHomeView';
 import { CustomerUpdatesView } from './CustomerUpdatesView';
+import { CustomerLoungeAudioProvider } from './CustomerLoungeAudioContext';
 import { AppRoutes, TabKeys } from '../../constants/routes';
 import { useAuthStore } from '../../store/auth.store';
 
@@ -50,13 +51,15 @@ export function CustomerPortalContainer({ initialTab = 'home' }: CustomerPortalC
   ];
 
   return (
-    <NativeSwipeTabs
-      tabs={tabs}
-      initialTab={initialTab}
-      badges={{
-        home: homeBadge && homeBadge > 0 ? homeBadge : undefined,
-      }}
-    />
+    <CustomerLoungeAudioProvider>
+      <NativeSwipeTabs
+        tabs={tabs}
+        initialTab={initialTab}
+        badges={{
+          home: homeBadge && homeBadge > 0 ? homeBadge : undefined,
+        }}
+      />
+    </CustomerLoungeAudioProvider>
   );
 }
 

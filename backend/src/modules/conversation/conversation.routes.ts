@@ -29,6 +29,7 @@ import {
   getConversationStatsHandler,
   pinMessageHandler,
   unpinMessageHandler,
+  deleteMessageHandler,
 } from './conversation.controller.js';
 
 export const conversationRouter: ExpressRouter = Router();
@@ -85,5 +86,8 @@ conversationRouter.post('/:id/pins/:messageId', pinMessageHandler);
 
 // DELETE /api/v1/conversations/:id/pins/:messageId or /:id/pins — Unpin a message
 conversationRouter.delete(['/:id/pins/:messageId', '/:id/pins'], unpinMessageHandler);
+
+// DELETE /api/v1/conversations/:id/messages/:messageId — Delete individual message (Soft delete)
+conversationRouter.delete('/:id/messages/:messageId', deleteMessageHandler);
 
 

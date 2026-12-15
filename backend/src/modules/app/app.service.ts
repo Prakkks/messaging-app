@@ -241,7 +241,7 @@ export async function getAppInit(userId: string, userRole: Role): Promise<AppIni
       accountStatus: user.accountStatus,
       businessStatus: userRole === Role.CUSTOMER ? user.businessStatus : undefined,
       customerPoints: userRole === Role.CUSTOMER ? (user.customerPoints ?? 0) : undefined,
-      adminNotes: userRole !== Role.CUSTOMER ? user.adminNotes : undefined,
+      adminNotes: user.adminNotes,
     },
     navigation: {
       defaultRoute,

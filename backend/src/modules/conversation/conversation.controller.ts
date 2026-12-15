@@ -250,3 +250,24 @@ export async function unpinMessageHandler(
   }
 }
 
+// ── DELETE /api/v1/conversations/:id/messages/:messageId ────────────────────
+export async function deleteMessageHandler(
+  req: Request<{ id: string; messageId: string }>,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const result = await ConversationService.deleteMessageForEveryone(
+      req.params.id,
+      req.params.messageId,
+      req.user!.sub,
+      req.user!.role,
+    );
+    res.status(HttpStatus.OK).json(
+      apiResponse(HttpStatus.OK, 'Message deleted successfully', result),
+    );
+  } catch (err) {
+    next(err);
+  }
+}
+

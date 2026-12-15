@@ -129,6 +129,8 @@ export interface ChatMessageItem {
   isDelivered?: boolean;
   isRead?: boolean;
   readAt?: string;
+  isDeleted?: boolean;
+  deletedAt?: string;
   replyToMessageId?: string;
   replyTo?: {
     id: string;

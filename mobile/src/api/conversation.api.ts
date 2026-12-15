@@ -296,4 +296,17 @@ export async function unpinMessageApi(
   return data.data;
 }
 
+/**
+ * Deletes an individual message for everyone (soft delete).
+ */
+export async function deleteMessageApi(
+  conversationId: string,
+  messageId: string,
+): Promise<{ success: boolean; messageId: string; conversationId: string }> {
+  const { data } = await apiClient.delete<
+    ApiSuccessResponse<{ success: boolean; messageId: string; conversationId: string }>
+  >(`/conversations/${conversationId}/messages/${messageId}`);
+  return data.data;
+}
+
 

@@ -20,6 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 
 import { useTheme, colors as themeColors } from '../../src/theme/index';
+import { getCasinoPalette } from '../../src/theme/casino';
 import { useAuthStore } from '../../src/store/auth.store';
 import {
   saveRememberedCredentials,
@@ -35,6 +36,7 @@ import { MovingStripeBanner } from '../../src/components/common/index';
 import { APP_CONFIG } from '../../src/config';
 import { getCurrentServerHost, DEFAULT_PUBLIC_TUNNEL_URL } from '../../src/config/env';
 import { applyCustomBaseUrl } from '../../src/api/client';
+import { playCasinoChipSfx } from '../../src/utils/casinoSfx';
 
 
 
@@ -63,16 +65,15 @@ function InputField({
 
   const hasError = Boolean(error);
   const isDark   = mode === 'dark';
+  const casino   = getCasinoPalette(isDark);
 
   const borderColor = hasError
     ? colors.status.error
     : focused
-    ? colors.border.focus
-    : colors.border.default;
+    ? casino.goldPrimary
+    : casino.inputBorder;
 
-  const wrapBg = isDark
-    ? 'rgba(255,255,255,0.07)'
-    : colors.input.background;
+  const wrapBg = casino.inputBg;
 
   return (
     <View>
@@ -80,14 +81,14 @@ function InputField({
         <Ionicons
           name={icon}
           size={18}
-          color={hasError ? colors.status.error : focused ? colors.border.focus : colors.text.muted}
+          color={hasError ? colors.status.error : focused ? casino.goldPrimary : casino.textMuted}
           style={{ marginRight: spacing[3] }}
         />
         <RNTextInput
           ref={inputRef}
-          style={[styles.input, { color: colors.text.primary, fontFamily: typography.fontFamily.regular, fontSize: typography.fontSize.base }]}
+          style={[styles.input, { color: casino.textPrimary, fontFamily: typography.fontFamily.regular, fontSize: typography.fontSize.base }]}
           placeholder={placeholder}
-          placeholderTextColor={colors.input.placeholder}
+          placeholderTextColor={casino.textMuted}
           value={value}
           onChangeText={onChangeText}
           secureTextEntry={secureTextEntry}
@@ -301,6 +302,7 @@ export default function LoginScreen() {
       return;
     }
     setIsSubmitting(true);
+    playCasinoChipSfx();
     try {
       await login(result.data.username.trim(), result.data.password);
       // Persist or clear saved credentials based on Remember Me toggle
@@ -329,26 +331,41 @@ export default function LoginScreen() {
     if (submitted) setPasswordError(validateField('password', v));
   };
 
-  // ── Background: dark gradient vs light solid ──────────────────────────────
-  const bgGradient: [string, string, string] = isDark
-    ? [colors.palette.brand.darkBg, colors.palette.brand.darkCard, colors.palette.brand.darkBg]
-    : [colors.background.secondary, colors.background.primary, colors.background.secondary];
+  // ── Casino / VIP Lounge Background & Velvet Card ──────────────────────────
+  const casino = getCasinoPalette(isDark);
+  const bgGradient = casino.bgGradient;
 
-  // Card styling differs per mode
   const cardStyle = isDark
-    ? { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: 'rgba(255,255,255,0.10)' }
-    : { backgroundColor: colors.background.card, borderColor: colors.border.default, shadowColor: colors.palette.black, shadowOpacity: 0.08, shadowOffset: { width: 0, height: 4 }, shadowRadius: 20, elevation: 4 };
+    ? {
+        backgroundColor: casino.cardBg,
+        borderColor: casino.cardGoldBorder,
+        shadowColor: casino.goldPrimary,
+        shadowOpacity: 0.16,
+        shadowOffset: { width: 0, height: 8 },
+        shadowRadius: 24,
+        elevation: 6,
+      }
+    : {
+        backgroundColor: casino.cardBg,
+        borderColor: casino.cardGoldBorder,
+        shadowColor: casino.goldPrimary,
+        shadowOpacity: 0.14,
+        shadowOffset: { width: 0, height: 6 },
+        shadowRadius: 20,
+        elevation: 5,
+      };
 
   return (
-    <View style={[styles.root, { backgroundColor: isDark ? colors.palette.brand.darkBg : colors.background.secondary }]}>
+    <View style={[styles.root, { backgroundColor: bgGradient[0] }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <LinearGradient colors={bgGradient} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
 
-      {/* Ambient glow — only in dark mode */}
-      {isDark && <View style={[styles.glow, { backgroundColor: colors.primary.default }]} />}
+      {/* Dual Casino Ambient Glows (Champagne Gold + Emerald Felt) */}
+      <View style={[styles.glow, { backgroundColor: casino.goldPrimary, opacity: isDark ? 0.12 : 0.14 }]} />
+      <View style={[styles.glowEmerald, { backgroundColor: casino.emeraldAccent, opacity: isDark ? 0.10 : 0.08 }]} />
 
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        {/* Moving stripe announcement banner */}
+        {/* Moving stripe announcement banner (VIP Gold Variant) */}
         {tickerItems.length > 0 && (
           <View style={{ paddingHorizontal: spacing[4], paddingTop: 4, paddingBottom: 6 }}>
             <MovingStripeBanner
@@ -356,6 +373,7 @@ export default function LoginScreen() {
               badgeLabel="ANNOUNCEMENTS"
               badgeIcon="megaphone"
               durationMs={32000}
+              variant="casino"
             />
           </View>
         )}
@@ -367,28 +385,46 @@ export default function LoginScreen() {
             showsVerticalScrollIndicator={false}
             bounces={false}
           >
-            {/* Brand */}
+            {/* VIP Club Brand Crest */}
             <View style={styles.brand}>
-              <View style={[styles.logoRing, { borderColor: isDark ? `${colors.primary.default}50` : colors.primary.subtle }]}>
-                <View style={[styles.logoDot, { backgroundColor: colors.primary.default }]}>
-                  <Ionicons name="chatbubbles" size={28} color={colors.palette.white} />
-                </View>
+              <View style={[styles.logoRing, { borderColor: casino.cardGoldBorder, backgroundColor: casino.goldSoftBg }]}>
+                <LinearGradient
+                  colors={casino.goldGradient}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.logoDot}
+                >
+                  <Ionicons name="diamond" size={26} color={casino.goldTextOnPrimary} />
+                </LinearGradient>
               </View>
-              <Text style={[styles.appName, { fontFamily: typography.fontFamily.bold, color: colors.text.primary }]}>
+              <View style={[styles.vipEyebrowPill, { backgroundColor: casino.goldSoftBg, borderColor: casino.cardGoldBorder }]}>
+                <Text style={[styles.vipEyebrowText, { color: casino.goldPrimary, fontFamily: typography.fontFamily.bold }]}>
+                  ✦ VIP MEMBER LOUNGE ✦
+                </Text>
+              </View>
+              <Text style={[styles.appName, { fontFamily: typography.fontFamily.bold, color: casino.textPrimary }]}>
                 {APP_CONFIG.name || 'CommsApp'}
               </Text>
-              <Text style={[styles.tagline, { fontFamily: typography.fontFamily.regular, color: colors.text.muted }]}>
-                { APP_CONFIG.subTitle || 'Company communications, simplified'}
+              <Text style={[styles.tagline, { fontFamily: typography.fontFamily.regular, color: casino.textMuted }]}>
+                {APP_CONFIG.subTitle || 'Private Club Communications'}
               </Text>
             </View>
 
-            {/* Card */}
-            <View style={[styles.card, { borderRadius: radius.xl }, cardStyle]}>
-              <Text style={[styles.cardTitle, { fontFamily: typography.fontFamily.bold, fontSize: typography.fontSize.xl, color: colors.text.primary }]}>
+            {/* Velvet Gold-Trimmed Login Card */}
+            <View style={[styles.card, { borderRadius: radius.xl, overflow: 'hidden' }, cardStyle]}>
+              {/* Top Metallic Gold Shimmer Bar */}
+              <LinearGradient
+                colors={casino.goldGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.cardTopShimmer}
+              />
+
+              <Text style={[styles.cardTitle, { fontFamily: typography.fontFamily.bold, fontSize: typography.fontSize.xl, color: casino.textPrimary }]}>
                 Welcome back
               </Text>
-              <Text style={[styles.cardSub, { fontFamily: typography.fontFamily.regular, color: colors.text.muted, fontSize: typography.fontSize.sm }]}>
-                Sign in with your username
+              <Text style={[styles.cardSub, { fontFamily: typography.fontFamily.regular, color: casino.textMuted, fontSize: typography.fontSize.sm }]}>
+                Enter your VIP member credentials
               </Text>
 
               {serverError && (
@@ -422,7 +458,7 @@ export default function LoginScreen() {
                   onSubmitEditing={handleLogin}
                   right={
                     <Pressable onPress={() => setShowPass(!showPass)} hitSlop={12}>
-                      <Ionicons name={showPass ? 'eye-off-outline' : 'eye-outline'} size={18} color={colors.text.muted} />
+                      <Ionicons name={showPass ? 'eye-off-outline' : 'eye-outline'} size={18} color={casino.textMuted} />
                     </Pressable>
                   }
                 />
@@ -440,18 +476,18 @@ export default function LoginScreen() {
                   style={[
                     styles.checkbox,
                     {
-                      borderColor: rememberMe ? colors.primary.default : colors.border.default,
-                      backgroundColor: rememberMe ? colors.primary.default : 'transparent',
+                      borderColor: rememberMe ? casino.goldPrimary : casino.cardBorder,
+                      backgroundColor: rememberMe ? casino.goldPrimary : 'transparent',
                     },
                   ]}
                 >
-                  {rememberMe && <Ionicons name="checkmark" size={12} color={colors.palette.white} />}
+                  {rememberMe && <Ionicons name="checkmark" size={12} color={casino.goldTextOnPrimary} />}
                 </View>
                 <Text
                   style={[
                     styles.rememberMeText,
                     {
-                      color: colors.text.secondary,
+                      color: casino.textSecondary,
                       fontFamily: typography.fontFamily.medium,
                       fontSize: typography.fontSize.sm,
                     },
@@ -469,28 +505,35 @@ export default function LoginScreen() {
                   accessibilityLabel="Sign in"
                   style={({ pressed }) => [
                     { borderRadius: radius.full, overflow: 'hidden' },
-                    pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+                    pressed && { opacity: 0.88, transform: [{ scale: 0.985 }] },
                   ]}
                 >
                   <LinearGradient
-                    colors={[colors.primary.default, isDark ? colors.palette.blue[700] : colors.primary.pressed]}
+                    colors={casino.goldGradient}
                     start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }}
                     style={styles.signInBtn}
                   >
                     {isSubmitting
-                      ? <ActivityIndicator color={colors.palette.white} size="small" />
-                      : <Text style={[styles.signInLabel, { fontFamily: typography.fontFamily.semiBold }]}>Sign in</Text>
+                      ? <ActivityIndicator color={casino.goldTextOnPrimary} size="small" />
+                      : (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <Text style={[styles.signInLabel, { color: casino.goldTextOnPrimary, fontFamily: typography.fontFamily.bold }]}>
+                            Enter Lounge
+                          </Text>
+                          <Ionicons name="arrow-forward" size={17} color={casino.goldTextOnPrimary} />
+                        </View>
+                      )
                     }
                   </LinearGradient>
                 </Pressable>
               </View>
 
-              <Text style={[styles.hint, { color: colors.text.muted, fontFamily: typography.fontFamily.regular, fontSize: typography.fontSize.xs }]}>
-                Your account is managed by your organisation.{'\n'}Contact support if you have trouble signing in.
+              <Text style={[styles.hint, { color: casino.textMuted, fontFamily: typography.fontFamily.regular, fontSize: typography.fontSize.xs }]}>
+                Your membership is managed by your club host.{'\n'}Contact VIP support if you need access help.
               </Text>
             </View>
 
-            {/* Provider Support & Social Media Channels */}
+            {/* VIP Concierge & Support Channels */}
             {companyInfo &&
               (Boolean(companyInfo.hotline?.trim()) ||
                 Boolean(companyInfo.whatsapp?.trim()) ||
@@ -507,8 +550,8 @@ export default function LoginScreen() {
                   style={[
                     styles.supportCard,
                     {
-                      borderColor: isDark ? 'rgba(255,255,255,0.1)' : colors.border.default,
-                      backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : colors.background.card,
+                      borderColor: casino.cardBorder,
+                      backgroundColor: casino.cardBg,
                       borderRadius: radius.xl,
                     },
                   ]}
@@ -517,13 +560,13 @@ export default function LoginScreen() {
                     style={[
                       styles.supportTitle,
                       {
-                        color: colors.text.muted,
-                        fontFamily: typography.fontFamily.semiBold,
+                        color: casino.goldPrimary,
+                        fontFamily: typography.fontFamily.bold,
                         fontSize: typography.fontSize.xs,
                       },
                     ]}
                   >
-                    CONTACT & SUPPORT
+                    ✦ VIP CONCIERGE & SUPPORT
                   </Text>
 
                   {Boolean(companyInfo.hotline?.trim()) && (
@@ -535,8 +578,8 @@ export default function LoginScreen() {
                       style={({ pressed }) => [
                         styles.hotlineRow,
                         {
-                          backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : colors.background.secondary,
-                          borderColor: colors.border.default,
+                          backgroundColor: casino.cardSecondaryBg,
+                          borderColor: casino.cardGoldBorder,
                           opacity: pressed ? 0.75 : 1,
                         },
                       ]}
@@ -544,16 +587,16 @@ export default function LoginScreen() {
                       <View
                         style={[
                           styles.hotlineIconBadge,
-                          { backgroundColor: `${colors.primary.default}20` },
+                          { backgroundColor: casino.goldSoftBg },
                         ]}
                       >
-                        <Ionicons name="call" size={14} color={colors.primary.default} />
+                        <Ionicons name="call" size={14} color={casino.goldPrimary} />
                       </View>
                       <Text
                         style={[
                           styles.hotlineText,
                           {
-                            color: colors.text.primary,
+                            color: casino.textPrimary,
                             fontFamily: typography.fontFamily.semiBold,
                             fontSize: typography.fontSize.sm,
                           },
@@ -566,8 +609,8 @@ export default function LoginScreen() {
 
                   {Boolean(companyInfo.supportHours) && (
                     <View style={styles.hoursRow}>
-                      <Ionicons name="time-outline" size={13} color={colors.text.muted} style={{ marginRight: 6 }} />
-                      <Text style={[styles.hoursText, { color: colors.text.secondary, fontFamily: typography.fontFamily.medium }]}>
+                      <Ionicons name="time-outline" size={13} color={casino.goldPrimary} style={{ marginRight: 6 }} />
+                      <Text style={[styles.hoursText, { color: casino.textSecondary, fontFamily: typography.fontFamily.medium }]}>
                         {companyInfo.supportHours}
                       </Text>
                     </View>
@@ -575,8 +618,8 @@ export default function LoginScreen() {
 
                   {(Boolean(companyInfo.address?.trim()) || Boolean((companyInfo as any).office?.trim())) && (
                     <View style={styles.hoursRow}>
-                      <Ionicons name="location-outline" size={13} color={colors.text.muted} style={{ marginRight: 6 }} />
-                      <Text style={[styles.hoursText, { color: colors.text.secondary, fontFamily: typography.fontFamily.medium }]}>
+                      <Ionicons name="location-outline" size={13} color={casino.goldPrimary} style={{ marginRight: 6 }} />
+                      <Text style={[styles.hoursText, { color: casino.textSecondary, fontFamily: typography.fontFamily.medium }]}>
                         {companyInfo.address?.trim() || (companyInfo as any).office?.trim()}
                       </Text>
                     </View>
@@ -595,14 +638,14 @@ export default function LoginScreen() {
                         style={({ pressed }) => [
                           styles.socialBtn,
                           {
-                            backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : colors.background.secondary,
-                            borderColor: colors.border.default,
+                            backgroundColor: casino.cardSecondaryBg,
+                            borderColor: casino.cardBorder,
                             opacity: pressed ? 0.7 : 1,
                           },
                         ]}
                         accessibilityLabel="WhatsApp"
                       >
-                        <Ionicons name="logo-whatsapp" size={18} color={colors.primary.default} />
+                        <Ionicons name="logo-whatsapp" size={18} color={casino.goldPrimary} />
                       </Pressable>
                     )}
                     {Boolean(companyInfo.facebook?.trim()) && (
@@ -617,14 +660,14 @@ export default function LoginScreen() {
                         style={({ pressed }) => [
                           styles.socialBtn,
                           {
-                            backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : colors.background.secondary,
-                            borderColor: colors.border.default,
+                            backgroundColor: casino.cardSecondaryBg,
+                            borderColor: casino.cardBorder,
                             opacity: pressed ? 0.7 : 1,
                           },
                         ]}
                         accessibilityLabel="Facebook"
                       >
-                        <Ionicons name="logo-facebook" size={18} color={colors.primary.default} />
+                        <Ionicons name="logo-facebook" size={18} color={casino.goldPrimary} />
                       </Pressable>
                     )}
                     {Boolean(companyInfo.instagram?.trim()) && (
@@ -639,14 +682,14 @@ export default function LoginScreen() {
                         style={({ pressed }) => [
                           styles.socialBtn,
                           {
-                            backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : colors.background.secondary,
-                            borderColor: colors.border.default,
+                            backgroundColor: casino.cardSecondaryBg,
+                            borderColor: casino.cardBorder,
                             opacity: pressed ? 0.7 : 1,
                           },
                         ]}
                         accessibilityLabel="Instagram"
                       >
-                        <Ionicons name="logo-instagram" size={18} color={colors.primary.default} />
+                        <Ionicons name="logo-instagram" size={18} color={casino.goldPrimary} />
                       </Pressable>
                     )}
                     {Boolean(companyInfo.tiktok?.trim()) && (
@@ -661,14 +704,14 @@ export default function LoginScreen() {
                         style={({ pressed }) => [
                           styles.socialBtn,
                           {
-                            backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : colors.background.secondary,
-                            borderColor: colors.border.default,
+                            backgroundColor: casino.cardSecondaryBg,
+                            borderColor: casino.cardBorder,
                             opacity: pressed ? 0.7 : 1,
                           },
                         ]}
                         accessibilityLabel="TikTok"
                       >
-                        <Ionicons name="logo-tiktok" size={18} color={colors.primary.default} />
+                        <Ionicons name="logo-tiktok" size={18} color={casino.goldPrimary} />
                       </Pressable>
                     )}
                     {Boolean(companyInfo.telegram?.trim()) && (
@@ -683,14 +726,14 @@ export default function LoginScreen() {
                         style={({ pressed }) => [
                           styles.socialBtn,
                           {
-                            backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : colors.background.secondary,
-                            borderColor: colors.border.default,
+                            backgroundColor: casino.cardSecondaryBg,
+                            borderColor: casino.cardBorder,
                             opacity: pressed ? 0.7 : 1,
                           },
                         ]}
                         accessibilityLabel="Telegram"
                       >
-                        <Ionicons name="paper-plane-outline" size={18} color={colors.primary.default} />
+                        <Ionicons name="paper-plane-outline" size={18} color={casino.goldPrimary} />
                       </Pressable>
                     )}
                     {Boolean(companyInfo.email?.trim()) && (
@@ -701,14 +744,14 @@ export default function LoginScreen() {
                         style={({ pressed }) => [
                           styles.socialBtn,
                           {
-                            backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : colors.background.secondary,
-                            borderColor: colors.border.default,
+                            backgroundColor: casino.cardSecondaryBg,
+                            borderColor: casino.cardBorder,
                             opacity: pressed ? 0.7 : 1,
                           },
                         ]}
                         accessibilityLabel="Email"
                       >
-                        <Ionicons name="mail-outline" size={18} color={colors.primary.default} />
+                        <Ionicons name="mail-outline" size={18} color={casino.goldPrimary} />
                       </Pressable>
                     )}
                     {Boolean(companyInfo.website?.trim()) && (
@@ -722,14 +765,14 @@ export default function LoginScreen() {
                         style={({ pressed }) => [
                           styles.socialBtn,
                           {
-                            backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : colors.background.secondary,
-                            borderColor: colors.border.default,
+                            backgroundColor: casino.cardSecondaryBg,
+                            borderColor: casino.cardBorder,
                             opacity: pressed ? 0.7 : 1,
                           },
                         ]}
                         accessibilityLabel="Website"
                       >
-                        <Ionicons name="globe-outline" size={18} color={colors.primary.default} />
+                        <Ionicons name="globe-outline" size={18} color={casino.goldPrimary} />
                       </Pressable>
                     )}
                   </View>
@@ -745,17 +788,17 @@ export default function LoginScreen() {
               ]}
               accessibilityLabel="Change Server URL"
             >
-              <Ionicons name="cloud-outline" size={13} color={colors.text.muted} />
+              <Ionicons name="cloud-outline" size={13} color={casino.textMuted} />
               <Text
                 style={[
                   styles.serverConfigText,
-                  { color: colors.text.muted, fontFamily: typography.fontFamily.regular },
+                  { color: casino.textMuted, fontFamily: typography.fontFamily.regular },
                 ]}
                 numberOfLines={1}
               >
                 Server: {activeServerUrl.replace(/^https?:\/\//, '')}
               </Text>
-              <Ionicons name="pencil" size={11} color={colors.primary.default} />
+              <Ionicons name="pencil" size={11} color={casino.goldPrimary} />
             </Pressable>
 
             <View style={styles.bottomSpacer} />
@@ -904,13 +947,17 @@ const styles = StyleSheet.create({
   safe:           { flex: 1 },
   kav:            { flex: 1 },
   scroll:         { flexGrow: 1, justifyContent: 'center', paddingTop: 32, paddingBottom: 16 },
-  glow:           { position: 'absolute', width: 340, height: 340, borderRadius: 170, top: -120, alignSelf: 'center', opacity: 0.12 },
-  brand:          { alignItems: 'center', marginBottom: 36, gap: 10 },
-  logoRing:       { width: 80, height: 80, borderRadius: 40, borderWidth: 1.5, justifyContent: 'center', alignItems: 'center', marginBottom: 4 },
+  glow:           { position: 'absolute', width: 340, height: 340, borderRadius: 170, top: -110, right: -60 },
+  glowEmerald:    { position: 'absolute', width: 300, height: 300, borderRadius: 150, bottom: -90, left: -70 },
+  brand:          { alignItems: 'center', marginBottom: 28, gap: 8 },
+  logoRing:       { width: 82, height: 82, borderRadius: 41, borderWidth: 1.5, justifyContent: 'center', alignItems: 'center', marginBottom: 4 },
   logoDot:        { width: 60, height: 60, borderRadius: 30, justifyContent: 'center', alignItems: 'center' },
-  appName:        { fontSize: 26, letterSpacing: 0.5 },
+  vipEyebrowPill: { paddingHorizontal: 12, paddingVertical: 3, borderRadius: 999, borderWidth: 1, marginTop: 2 },
+  vipEyebrowText: { fontSize: 10, letterSpacing: 1.2 },
+  appName:        { fontSize: 27, letterSpacing: 0.6 },
   tagline:        { fontSize: 13, textAlign: 'center' },
-  card:           { borderWidth: 1, padding: 28 },
+  card:           { borderWidth: 1.2, paddingHorizontal: 26, paddingBottom: 26, paddingTop: 24 },
+  cardTopShimmer: { position: 'absolute', top: 0, left: 0, right: 0, height: 2.5 },
   cardTitle:      { textAlign: 'center', marginBottom: 4 },
   cardSub:        { textAlign: 'center' },
   inputWrap:      { flexDirection: 'row', alignItems: 'center', borderRadius: 14, paddingHorizontal: 16, paddingVertical: 14 },

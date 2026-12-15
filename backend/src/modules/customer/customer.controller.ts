@@ -8,6 +8,7 @@ import type {
   UpdateCustomerStatusInput,
   ResetCustomerPasswordInput,
   AdjustCustomerPointsInput,
+  BulkAdjustCustomerPointsInput,
   ListCustomersQuery,
 } from './customer.schemas.js';
 
@@ -142,6 +143,24 @@ export async function adjustCustomerPointsHandler(
     );
     res.status(HttpStatus.OK).json(
       apiResponse(HttpStatus.OK, 'Customer points adjusted successfully', result),
+    );
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function bulkAdjustCustomerPointsHandler(
+  req: Request<unknown, unknown, BulkAdjustCustomerPointsInput>,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const result = await CustomerService.bulkAdjustCustomerPoints(
+      req.body,
+      req.user!.sub,
+    );
+    res.status(HttpStatus.OK).json(
+      apiResponse(HttpStatus.OK, 'Bulk customer points processed', result),
     );
   } catch (err) {
     next(err);

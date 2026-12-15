@@ -38,6 +38,8 @@ export const listUsersDirectoryQuerySchema = z.object({
     role: z.string().trim().optional(),
     search: z.string().trim().optional(),
     accountStatus: z.string().trim().optional(),
+    minPoints: z.coerce.number().int().min(0).optional(),
+    maxPoints: z.coerce.number().int().min(0).optional(),
   }),
 });
 

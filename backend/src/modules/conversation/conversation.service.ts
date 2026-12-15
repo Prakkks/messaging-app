@@ -86,8 +86,8 @@ function formatMessageRecord(m: any) {
     senderUsername,
     senderAvatarKey,
     type: m.type,
-    content: m.content || '',
-    mediaAssets,
+    content: m.isDeleted ? 'This message was deleted' : (m.content || ''),
+    mediaAssets: m.isDeleted ? [] : mediaAssets,
     idempotencyKey: m.idempotencyKey,
     createdAt: m.createdAt instanceof Date ? m.createdAt.toISOString() : String(m.createdAt),
     isDelivered: Boolean(m.isDelivered || m.deliveredAt || m.isRead || m.readAt),
@@ -98,6 +98,12 @@ function formatMessageRecord(m: any) {
       : undefined,
     isRead: Boolean(m.isRead || m.readAt),
     readAt: m.readAt ? (m.readAt instanceof Date ? m.readAt.toISOString() : String(m.readAt)) : undefined,
+    isDeleted: Boolean(m.isDeleted),
+    deletedAt: m.deletedAt
+      ? m.deletedAt instanceof Date
+        ? m.deletedAt.toISOString()
+        : String(m.deletedAt)
+      : undefined,
     replyToMessageId: replyToIdStr || undefined,
     replyTo,
   };
@@ -1250,4 +1256,52 @@ export async function unpinMessage(
 
   return formatted;
 }
+
+// ── 13. Delete Individual Message (Soft Delete with Security Placeholder) ───────
+export async function deleteMessageForEveryone(
+  conversationId: string,
+  messageId: string,
+  requesterId: string,
+  requesterRole: Role,
+): Promise<{ success: boolean; messageId: string; conversationId: string }> {
+  const message = await Message.findById(messageId);
+  if (!message || message.conversationId.toString() !== conversationId) {
+    throw ApiError.notFound('Message not found');
+  }
+
+  const senderIdStr = extractRefId(message.senderId);
+  const isSender = senderIdStr === requesterId;
+  const isAdmin = requesterRole === Role.ADMIN || requesterRole === Role.SUPER_ADMIN;
+
+  if (!isSender && !isAdmin) {
+    throw ApiError.forbidden('You can only delete messages sent by yourself');
+  }
+
+  message.isDeleted = true;
+  message.deletedAt = new Date();
+  message.deletedBy = new Types.ObjectId(requesterId);
+  message.content = 'This message was deleted';
+  message.mediaAssetIds = [];
+  await message.save();
+
+  // If this was the last message of the conversation, update conversation.lastMessage
+  const conv = await Conversation.findById(conversationId);
+  if (conv && conv.lastMessageId?.toString() === messageId) {
+    conv.lastMessage = 'This message was deleted';
+    await conv.save();
+  }
+
+  // Broadcast deletion event via Socket.IO
+  try {
+    const io = getSocketIO();
+    const payload = { messageId, conversationId };
+    io.to(`conv:${conversationId}`).emit('message:deleted', payload);
+    io.to('admins').emit('message:deleted', payload);
+  } catch {
+    // Non-blocking
+  }
+
+  return { success: true, messageId, conversationId };
+}
+
 

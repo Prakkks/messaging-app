@@ -119,6 +119,7 @@ export interface ServerToClientEvents {
   'presence:user_online': (user: ActiveUserSummary) => void;
   'presence:user_offline': (payload: UserOfflinePayload) => void;
   'message:new': (message: RealtimeMessagePayload) => void;
+  'message:deleted': (payload: { messageId: string; conversationId: string }) => void;
   'typing:update': (payload: TypingUpdatePayload) => void;
   'conversation:delivered': (payload: ConversationDeliveredPayload) => void;
   'conversation:read': (payload: ConversationReadPayload) => void;

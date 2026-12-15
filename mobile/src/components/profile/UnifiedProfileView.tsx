@@ -29,11 +29,13 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { StatusBar } from 'expo-status-bar';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme, useThemeControls, colors as themeColors } from '../../theme/index';
+import { getCasinoPalette } from '../../theme/casino';
 import { useAuthStore } from '../../store/auth.store';
 import { useToast } from '../common/Toast';
 import { ImagePreviewModal } from '../common/index';
@@ -80,7 +82,8 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
   const bottomBarPadding = Math.max(insets.bottom, 12) + 84;
 
   const roleMeta = ROLE_BADGE_META[profile?.role ?? 'CUSTOMER'];
-  const isCustomer = (profile?.role ?? 'CUSTOMER') === 'CUSTOMER';
+  const isCasinoCustomer = profile?.role === 'CUSTOMER' || basePath.includes('customer');
+  const casino = getCasinoPalette(mode === 'dark');
 
   const pickImageFromLibrary = async () => {
     try {
@@ -180,9 +183,15 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
       tabs={tabs}
       activeTab={activeTab}
       basePath={basePath}
-      style={[styles.container, { backgroundColor: colors.background.primary }]}
+      style={[
+        styles.container,
+        { backgroundColor: isCasinoCustomer ? casino.bgGradient[0] : colors.background.primary },
+      ]}
     >
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
+      {isCasinoCustomer && (
+        <LinearGradient colors={casino.bgGradient} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
+      )}
 
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <ScrollView
@@ -194,17 +203,26 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
           keyboardShouldPersistTaps="always"
           showsVerticalScrollIndicator={false}
         >
-          {/* Unified Profile Card — iOS Liquid Glass */}
+          {/* Unified Profile Card */}
           <View
             style={[
               styles.profileCard,
               {
-                backgroundColor: colors.glass.background,
-                borderColor: colors.glass.border,
+                backgroundColor: isCasinoCustomer ? casino.cardBg : colors.glass.background,
+                borderColor: isCasinoCustomer ? casino.cardGoldBorder : colors.glass.border,
                 borderRadius: radius['2xl'],
+                overflow: 'hidden',
               },
             ]}
           >
+            {isCasinoCustomer && (
+              <LinearGradient
+                colors={casino.goldGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2.5 }}
+              />
+            )}
             {/* Avatar with Camera Edit Badge */}
             <View style={styles.avatarContainer}>
               <Pressable
@@ -218,7 +236,9 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
                 style={[
                   styles.avatar,
                   {
-                    backgroundColor: roleMeta.primaryColor,
+                    backgroundColor: isCasinoCustomer ? casino.goldPrimary : roleMeta.primaryColor,
+                    borderWidth: isCasinoCustomer ? 2 : 0,
+                    borderColor: isCasinoCustomer ? casino.goldLight : 'transparent',
                   },
                 ]}
                 accessibilityLabel="Profile photo"
@@ -231,7 +251,15 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
                     onError={() => setImageError(true)}
                   />
                 ) : (
-                  <Text style={[styles.avatarInitials, { fontFamily: typography.fontFamily.bold }]}>
+                  <Text
+                    style={[
+                      styles.avatarInitials,
+                      {
+                        fontFamily: typography.fontFamily.bold,
+                        color: isCasinoCustomer ? casino.goldTextOnPrimary : undefined,
+                      },
+                    ]}
+                  >
                     {getInitials(profile?.displayName || profile?.username)}
                   </Text>
                 )}
@@ -248,13 +276,17 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
                 style={[
                   styles.cameraBadge,
                   {
-                    backgroundColor: colors.primary.default,
-                    borderColor: colors.background.primary,
+                    backgroundColor: isCasinoCustomer ? casino.goldPrimary : colors.primary.default,
+                    borderColor: isCasinoCustomer ? casino.cardBg : colors.background.primary,
                   },
                 ]}
                 accessibilityLabel="Change profile photo"
               >
-                <Ionicons name="camera" size={13} color={colors.text.inverse} />
+                <Ionicons
+                  name="camera"
+                  size={13}
+                  color={isCasinoCustomer ? casino.goldTextOnPrimary : colors.text.inverse}
+                />
               </Pressable>
             </View>
 
@@ -263,7 +295,7 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
               style={[
                 styles.displayName,
                 {
-                  color: colors.text.primary,
+                  color: isCasinoCustomer ? casino.textPrimary : colors.text.primary,
                   fontFamily: typography.fontFamily.bold,
                 },
               ]}
@@ -276,7 +308,7 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
                 style={[
                   styles.usernameText,
                   {
-                    color: colors.text.muted,
+                    color: isCasinoCustomer ? casino.textMuted : colors.text.muted,
                     fontFamily: typography.fontFamily.medium,
                   },
                 ]}
@@ -296,30 +328,41 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
                 style={[
                   styles.copyIconBtn,
                   {
-                    backgroundColor: mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+                    backgroundColor: isCasinoCustomer
+                      ? casino.goldSoftBg
+                      : mode === 'dark'
+                      ? 'rgba(255,255,255,0.08)'
+                      : 'rgba(0,0,0,0.06)',
                   },
                 ]}
                 accessibilityLabel="Copy username"
               >
-                <Ionicons name="copy-outline" size={13} color={colors.text.muted} />
+                <Ionicons name="copy-outline" size={13} color={isCasinoCustomer ? casino.goldPrimary : colors.text.muted} />
               </Pressable>
             </View>
 
-            {/* Customer ID Pill if Customer */}
-            {/* {profile?.customerId && profile.role === 'CUSTOMER' && (
-              <View style={[styles.customerIdPill, { backgroundColor: colors.primary.subtle }]}>
-                <Ionicons name="finger-print-outline" size={12} color={colors.primary.default} style={{ marginRight: 4 }} />
-                <Text style={[styles.customerIdText, { color: colors.primary.default, fontFamily: typography.fontFamily.semiBold }]}>
-                  Customer ID: {profile.customerId}
-                </Text>
-              </View>
-            )} */}
-
             {/* Clean Role Pill */}
             <View style={styles.badgesRow}>
-              <View style={[styles.roleBadge, { backgroundColor: roleMeta.bgSubtle }]}>
-                <Text style={[styles.roleBadgeText, { color: roleMeta.primaryColor, fontFamily: typography.fontFamily.bold }]}>
-                  {roleMeta.label.toUpperCase()}
+              <View
+                style={[
+                  styles.roleBadge,
+                  {
+                    backgroundColor: isCasinoCustomer ? casino.goldSoftBg : roleMeta.bgSubtle,
+                    borderWidth: isCasinoCustomer ? 1 : 0,
+                    borderColor: isCasinoCustomer ? casino.cardGoldBorder : 'transparent',
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.roleBadgeText,
+                    {
+                      color: isCasinoCustomer ? casino.goldPrimary : roleMeta.primaryColor,
+                      fontFamily: typography.fontFamily.bold,
+                    },
+                  ]}
+                >
+                  {isCasinoCustomer ? '✦ VIP MEMBER' : roleMeta.label.toUpperCase()}
                 </Text>
               </View>
             </View>
@@ -331,8 +374,8 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
               style={[
                 styles.sectionHeader,
                 {
-                  color: colors.text.muted,
-                  fontFamily: typography.fontFamily.semiBold,
+                  color: isCasinoCustomer ? casino.goldPrimary : colors.text.muted,
+                  fontFamily: isCasinoCustomer ? typography.fontFamily.bold : typography.fontFamily.semiBold,
                 },
               ]}
             >
@@ -343,8 +386,8 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
               style={[
                 styles.groupCard,
                 {
-                  backgroundColor: colors.background.card,
-                  borderColor: colors.border.default,
+                  backgroundColor: isCasinoCustomer ? casino.cardBg : colors.background.card,
+                  borderColor: isCasinoCustomer ? casino.cardBorder : colors.border.default,
                   borderRadius: radius.xl,
                 },
               ]}
@@ -354,25 +397,25 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
                 onPress={() => setEditModalVisible(true)}
                 style={({ pressed }) => [styles.rowItem, pressed && { opacity: 0.7 }]}
               >
-                <Ionicons name="person-outline" size={20} color={colors.primary.default} />
-                <Text style={[styles.rowLabel, { color: colors.text.primary, fontFamily: typography.fontFamily.medium }]}>
+                <Ionicons name="person-outline" size={20} color={isCasinoCustomer ? casino.goldPrimary : colors.primary.default} />
+                <Text style={[styles.rowLabel, { color: isCasinoCustomer ? casino.textPrimary : colors.text.primary, fontFamily: typography.fontFamily.medium }]}>
                   Edit Profile Information
                 </Text>
-                <Ionicons name="chevron-forward" size={16} color={colors.text.muted} />
+                <Ionicons name="chevron-forward" size={16} color={isCasinoCustomer ? casino.goldPrimary : colors.text.muted} />
               </Pressable>
 
-              <View style={[styles.rowDivider, { backgroundColor: colors.border.default }]} />
+              <View style={[styles.rowDivider, { backgroundColor: isCasinoCustomer ? casino.cardBorder : colors.border.default }]} />
 
               {/* Change Password */}
               <Pressable
                 onPress={() => setChangePasswordVisible(true)}
                 style={({ pressed }) => [styles.rowItem, pressed && { opacity: 0.7 }]}
               >
-                <Ionicons name="key-outline" size={20} color={colors.primary.default} />
-                <Text style={[styles.rowLabel, { color: colors.text.primary, fontFamily: typography.fontFamily.medium }]}>
+                <Ionicons name="key-outline" size={20} color={isCasinoCustomer ? casino.goldPrimary : colors.primary.default} />
+                <Text style={[styles.rowLabel, { color: isCasinoCustomer ? casino.textPrimary : colors.text.primary, fontFamily: typography.fontFamily.medium }]}>
                   Change Password
                 </Text>
-                <Ionicons name="chevron-forward" size={16} color={colors.text.muted} />
+                <Ionicons name="chevron-forward" size={16} color={isCasinoCustomer ? casino.goldPrimary : colors.text.muted} />
               </Pressable>
             </View>
           </View>
@@ -427,8 +470,8 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
               style={[
                 styles.sectionHeader,
                 {
-                  color: colors.text.muted,
-                  fontFamily: typography.fontFamily.semiBold,
+                  color: isCasinoCustomer ? casino.goldPrimary : colors.text.muted,
+                  fontFamily: isCasinoCustomer ? typography.fontFamily.bold : typography.fontFamily.semiBold,
                 },
               ]}
             >
@@ -439,8 +482,8 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
               style={[
                 styles.groupCard,
                 {
-                  backgroundColor: colors.background.card,
-                  borderColor: colors.border.default,
+                  backgroundColor: isCasinoCustomer ? casino.cardBg : colors.background.card,
+                  borderColor: isCasinoCustomer ? casino.cardBorder : colors.border.default,
                   borderRadius: radius.xl,
                 },
               ]}
@@ -450,34 +493,40 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
                 <Ionicons
                   name={mode === 'dark' ? 'moon' : 'sunny'}
                   size={20}
-                  color={colors.primary.default}
+                  color={isCasinoCustomer ? casino.goldPrimary : colors.primary.default}
                 />
-                <Text style={[styles.rowLabel, { color: colors.text.primary, fontFamily: typography.fontFamily.medium }]}>
+                <Text style={[styles.rowLabel, { color: isCasinoCustomer ? casino.textPrimary : colors.text.primary, fontFamily: typography.fontFamily.medium }]}>
                   Dark Mode ({mode === 'dark' ? 'On' : 'Off'})
                 </Text>
                 <Switch
                   value={mode === 'dark'}
                   onValueChange={toggleTheme}
-                  trackColor={{ false: colors.border.default, true: colors.primary.default }}
+                  trackColor={{
+                    false: isCasinoCustomer ? casino.cardBorder : colors.border.default,
+                    true: isCasinoCustomer ? casino.goldPrimary : colors.primary.default,
+                  }}
                 />
               </View>
 
-              <View style={[styles.rowDivider, { backgroundColor: colors.border.default }]} />
+              <View style={[styles.rowDivider, { backgroundColor: isCasinoCustomer ? casino.cardBorder : colors.border.default }]} />
 
               {/* Push Notifications */}
               <View style={styles.rowItem}>
-                <Ionicons name="notifications-outline" size={20} color={colors.primary.default} />
-                <Text style={[styles.rowLabel, { color: colors.text.primary, fontFamily: typography.fontFamily.medium }]}>
+                <Ionicons name="notifications-outline" size={20} color={isCasinoCustomer ? casino.goldPrimary : colors.primary.default} />
+                <Text style={[styles.rowLabel, { color: isCasinoCustomer ? casino.textPrimary : colors.text.primary, fontFamily: typography.fontFamily.medium }]}>
                   Push Notifications
                 </Text>
                 <Switch
                   value={pushEnabled}
                   onValueChange={setPushEnabled}
-                  trackColor={{ false: colors.border.default, true: colors.primary.default }}
+                  trackColor={{
+                    false: isCasinoCustomer ? casino.cardBorder : colors.border.default,
+                    true: isCasinoCustomer ? casino.goldPrimary : colors.primary.default,
+                  }}
                 />
               </View>
 
-              <View style={[styles.rowDivider, { backgroundColor: colors.border.default }]} />
+              <View style={[styles.rowDivider, { backgroundColor: isCasinoCustomer ? casino.cardBorder : colors.border.default }]} />
 
               {/* Login Alerts */}
               {/* <View style={styles.rowItem}>

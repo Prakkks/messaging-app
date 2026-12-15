@@ -6,21 +6,26 @@ import {
   ScrollView,
   Pressable,
   RefreshControl,
+  Modal,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { useTheme, colors as themeColors } from '../../theme/index';
+import { getCasinoPalette } from '../../theme/casino';
 import { useAuthStore } from '../../store/auth.store';
 import { usePresenceStore } from '../../store/presence.store';
 import { socketService } from '../../services/socket.service';
 import { fetchActiveConversationApi, fetchMessagesApi } from '../../api/conversation.api';
 import { fetchCompanyInfoApi, type CompanyInfoData } from '../../api/company.api';
 import { fetchNotificationsApi } from '../../api/notification.api';
+import { fetchOwnProfileApi } from '../../api/user.api';
 import { AppRoutes } from '../../constants/routes';
 import { CUSTOMER_SUPPORT_CONFIG } from '../../config/env';
 import { Avatar, ImagePreviewModal, MovingStripeBanner } from '../common/index';
+import { playCasinoChipSfx } from '../../utils/casinoSfx';
 import {
   formatConversationTimestamp,
   formatDateSeparatorLabel,
@@ -42,6 +47,18 @@ export function CustomerHomeView() {
   const roleContext = initData?.roleContext as CustomerRoleContext | undefined;
   const assignedAdmin = roleContext?.assignedAdmin;
   const [adminPhotoPreviewVisible, setAdminPhotoPreviewVisible] = useState(false);
+  const [customerNote, setCustomerNote] = useState<string>(
+    (activeUser as any)?.adminNotes || (initData?.user as any)?.adminNotes || ''
+  );
+  const [noteModalVisible, setNoteModalVisible] = useState(false);
+
+  useEffect(() => {
+    fetchOwnProfileApi().then((profile: any) => {
+      if (profile?.adminNotes !== undefined) {
+        setCustomerNote(profile.adminNotes || '');
+      }
+    }).catch(() => {});
+  }, []);
 
   // Dynamic Provider & Company Information with safe fallback
   const [companyInfo, setCompanyInfo] = useState<CompanyInfoData>({
@@ -381,7 +398,16 @@ export function CustomerHomeView() {
 
   const onRefresh = async () => {
     setIsRefreshing(true);
-    await Promise.all([loadActiveConversation(), loadCompanyInfo(), loadNotificationCount()]);
+    await Promise.all([
+      loadActiveConversation(),
+      loadCompanyInfo(),
+      loadNotificationCount(),
+      fetchOwnProfileApi()
+        .then((p: any) => {
+          if (p?.adminNotes !== undefined) setCustomerNote(p.adminNotes || '');
+        })
+        .catch(() => {}),
+    ]);
     setIsRefreshing(false);
   };
 
@@ -393,10 +419,14 @@ export function CustomerHomeView() {
     [activeUsers]
   );
   const isSupportActive = isAnyAdminOnline || roleContext?.supportStatus === 'OPEN';
+  const casino = useMemo(() => getCasinoPalette(isDark), [isDark]);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+    <View style={[styles.container, { backgroundColor: casino.bgGradient[0] }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      <LinearGradient colors={casino.bgGradient} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
+      <View style={[styles.casinoGlowTop, { backgroundColor: casino.goldPrimary, opacity: isDark ? 0.11 : 0.12 }]} pointerEvents="none" />
+      <View style={[styles.casinoGlowEmerald, { backgroundColor: casino.emeraldAccent, opacity: isDark ? 0.08 : 0.07 }]} pointerEvents="none" />
 
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         <ScrollView
@@ -411,53 +441,59 @@ export function CustomerHomeView() {
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary.default}
+              tintColor={casino.goldPrimary}
             />
           }
         >
-          {/* Welcome Header */}
+          {/* VIP Member Welcome Header */}
           <View style={styles.header}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Avatar
-                avatarKey={activeUser?.avatarKey}
-                name={activeUser?.displayName || "Customer"}
-                size={42}
-                borderRadius={radius.lg}
-              />
-              <View>
-                {/* <Text
-                  style={[
-                    styles.welcomeSubtitle,
-                    {
-                      color: colors.text.muted,
-                      fontFamily: typography.fontFamily.medium,
-                    },
-                  ]}
-                >
-                  
-                </Text> */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+              <View style={[styles.vipAvatarRing, { borderColor: casino.goldPrimary, backgroundColor: casino.goldSoftBg }]}>
+                <Avatar
+                  avatarKey={activeUser?.avatarKey}
+                  name={activeUser?.displayName || 'Customer'}
+                  size={40}
+                  borderRadius={radius.lg}
+                />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <View style={styles.vipBadgeRow}>
+                  <Ionicons name="diamond" size={10} color={casino.goldPrimary} />
+                  <Text
+                    style={[
+                      styles.vipEyebrow,
+                      { color: casino.goldPrimary, fontFamily: typography.fontFamily.bold },
+                    ]}
+                  >
+                    VIP MEMBER LOUNGE
+                  </Text>
+                </View>
                 <Text
+                  numberOfLines={1}
                   style={[
                     styles.welcomeTitle,
                     {
-                      color: colors.text.primary,
+                      color: casino.textPrimary,
                       fontFamily: typography.fontFamily.bold,
                     },
                   ]}
                 >
-                  @{activeUser?.displayName || "Customer"} 
+                  @{activeUser?.displayName || 'Customer'}
                 </Text>
               </View>
             </View>
 
-            {/* Notification Bell Button — opens dedicated Notifications page */}
+            {/* Notification Bell Button — VIP Gold Trim */}
             <Pressable
-              onPress={() => router.push(AppRoutes.NOTIFICATIONS as any)}
+              onPress={() => {
+                playCasinoChipSfx();
+                router.push(AppRoutes.NOTIFICATIONS as any);
+              }}
               style={[
                 styles.bellButton,
                 {
-                  backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-                  borderColor: colors.border.default,
+                  backgroundColor: casino.cardBg,
+                  borderColor: casino.cardGoldBorder,
                   borderRadius: radius.full,
                 },
               ]}
@@ -465,8 +501,8 @@ export function CustomerHomeView() {
             >
               <Ionicons
                 name={unreadNotificationCount > 0 ? 'notifications' : 'notifications-outline'}
-                size={22}
-                color={unreadNotificationCount > 0 ? colors.primary.default : colors.text.primary}
+                size={21}
+                color={unreadNotificationCount > 0 ? casino.goldPrimary : casino.textPrimary}
               />
               {unreadNotificationCount > 0 && (
                 <View
@@ -483,7 +519,7 @@ export function CustomerHomeView() {
             </Pressable>
           </View>
 
-          {/* Moving Stripe Banner for Live Updates */}
+          {/* Moving Stripe Banner for Live Updates (VIP Gold Variant) */}
           {tickerItems.length > 0 && (
             <View style={{ marginBottom: 16 }}>
               <MovingStripeBanner
@@ -491,6 +527,7 @@ export function CustomerHomeView() {
                 badgeLabel="LIVE UPDATES"
                 badgeIcon="megaphone"
                 durationMs={32000}
+                variant="casino"
                 onPressItem={() => {
                   router.push(AppRoutes.CUSTOMER.UPDATES as any);
                 }}
@@ -498,71 +535,83 @@ export function CustomerHomeView() {
             </View>
           )}
 
-          {/* CUSTOMER SUPPORT CHAT SECTION — Real Messenger Communication UI */}
+          {/* VIP CONCIERGE CONVERSATION CARD (Top) */}
           <View style={styles.chatSectionWrapper}>
             <View style={styles.sectionHeaderRow}>
-              <Text style={[styles.sectionHeaderTitle, { color: colors.text.muted, fontFamily: typography.fontFamily.semiBold }]}>
-                 CONVERSATION
+              <Text style={[styles.sectionHeaderTitle, { color: casino.goldPrimary, fontFamily: typography.fontFamily.bold }]}>
+                ✦ VIP CONCIERGE DESK
               </Text>
-              {/* <Pressable
-                onPress={() => router.push(AppRoutes.CONVERSATION)}
-                hitSlop={8}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
-              >
-                <Text style={[styles.viewAllChatText, { color: colors.primary.default, fontFamily: typography.fontFamily.semiBold }]}>
-                  Open Full Chat
-                </Text>
-                <Ionicons name="arrow-forward" size={12} color={colors.primary.default} />
-              </Pressable> */}
+              {isSupportActive && (
+                <View style={[styles.liveConciergePill, { backgroundColor: casino.emeraldSoftBg, borderColor: casino.emeraldBorder }]}>
+                  <View style={[styles.miniStatusDot, { backgroundColor: casino.emeraldAccent }]} />
+                  <Text style={{ fontSize: 10, fontFamily: typography.fontFamily.bold, color: casino.emeraldAccent }}>
+                    24/7 LIVE
+                  </Text>
+                </View>
+              )}
             </View>
 
             <Pressable
               onPress={() => {
+                playCasinoChipSfx();
                 setUnreadCount(0);
                 router.push(AppRoutes.CONVERSATION);
               }}
               style={({ pressed }) => [
                 styles.chatCard,
                 {
-                  backgroundColor: colors.background.card,
-                  borderColor: colors.border.default,
+                  backgroundColor: casino.cardBg,
+                  borderColor: casino.cardGoldBorder,
+                  borderWidth: 1.2,
                   borderRadius: radius.xl,
+                  shadowColor: casino.goldPrimary,
+                  shadowOpacity: isDark ? 0.16 : 0.10,
+                  shadowOffset: { width: 0, height: 6 },
+                  shadowRadius: 16,
+                  elevation: 4,
                   opacity: pressed ? 0.95 : 1,
                 },
               ]}
               accessibilityLabel="Open direct support conversation"
             >
-              {/* Chat Card Header Section with Authentic Chat-Header Look & Feel */}
-              <View
+              {/* Emerald-to-Obsidian Header Strip */}
+              <LinearGradient
+                colors={casino.headerGradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
                 style={[
                   styles.chatCardHeader,
                   {
-                    backgroundColor: isDark ? colors.background.secondary : colors.background.muted,
                     borderBottomWidth: 1,
-                    borderBottomColor: colors.border.default,
+                    borderBottomColor: casino.cardBorder,
                   },
                 ]}
               >
                 <View style={styles.chatAvatarWrapper}>
-                  {assignedAdmin?.avatarKey ? (
-                    <Avatar
-                      avatarKey={assignedAdmin.avatarKey}
-                      name={assignedAdmin.displayName}
-                      size={40}
-                      borderRadius={radius.lg}
-                    />
-                  ) : (
-                    <View style={[styles.supportAvatarFallback, { backgroundColor: colors.primary.default, borderRadius: radius.lg }]}>
-                      <Ionicons name="headset" size={20} color={colors.text.inverse} />
-                    </View>
-                  )}
+                  <View style={[styles.supportAvatarRing, { borderColor: casino.goldPrimary }]}>
+                    {assignedAdmin?.avatarKey ? (
+                      <Avatar
+                        avatarKey={assignedAdmin.avatarKey}
+                        name={assignedAdmin.displayName}
+                        size={38}
+                        borderRadius={radius.lg}
+                      />
+                    ) : (
+                      <LinearGradient
+                        colors={casino.goldGradient}
+                        style={[styles.supportAvatarFallback, { borderRadius: radius.lg }]}
+                      >
+                        <Ionicons name="headset" size={19} color={casino.goldTextOnPrimary} />
+                      </LinearGradient>
+                    )}
+                  </View>
                   {isSupportActive && (
                     <View
                       style={[
                         styles.liveOnlineDot,
                         {
-                          backgroundColor: colors.status.online,
-                          borderColor: isDark ? colors.background.secondary : colors.background.muted,
+                          backgroundColor: casino.emeraldAccent,
+                          borderColor: casino.headerGradient[0],
                         },
                       ]}
                     />
@@ -575,7 +624,7 @@ export function CustomerHomeView() {
                     style={[
                       styles.chatAgentName,
                       {
-                        color: colors.text.primary,
+                        color: casino.textPrimary,
                         fontFamily: unreadCount > 0 ? typography.fontFamily.bold : typography.fontFamily.semiBold,
                       },
                     ]}
@@ -588,10 +637,10 @@ export function CustomerHomeView() {
                         styles.miniStatusDot,
                         {
                           backgroundColor: isSupportTyping
-                            ? colors.status.online
+                            ? casino.emeraldAccent
                             : isSupportActive
-                            ? colors.status.online
-                            : colors.text.muted,
+                            ? casino.emeraldAccent
+                            : casino.textMuted,
                         },
                       ]}
                     />
@@ -601,10 +650,10 @@ export function CustomerHomeView() {
                         styles.chatAgentStatus,
                         {
                           color: isSupportTyping
-                            ? colors.status.online
+                            ? casino.emeraldAccent
                             : isSupportActive
-                            ? colors.status.online
-                            : colors.text.muted,
+                            ? casino.emeraldAccent
+                            : casino.textMuted,
                           fontFamily: isSupportTyping
                             ? typography.fontFamily.bold
                             : typography.fontFamily.medium,
@@ -614,7 +663,7 @@ export function CustomerHomeView() {
                       {isSupportTyping
                         ? 'typing a message...'
                         : isSupportActive
-                        ? 'Online'
+                        ? 'Host Online'
                         : 'Away • Leave a message'}
                     </Text>
                   </View>
@@ -626,7 +675,7 @@ export function CustomerHomeView() {
                       style={[
                         styles.chatHeaderTime,
                         {
-                          color: unreadCount > 0 ? colors.status.unread : colors.text.muted,
+                          color: unreadCount > 0 ? casino.goldPrimary : casino.textMuted,
                           fontFamily: unreadCount > 0 ? typography.fontFamily.bold : typography.fontFamily.regular,
                         },
                       ]}
@@ -634,16 +683,16 @@ export function CustomerHomeView() {
                       {formatTime(activeConv?.lastMessageAt || activeConv?.createdAt)}
                     </Text>
                     {unreadCount > 0 && (
-                      <View style={[styles.unreadBadge, { backgroundColor: colors.status.unread }]}>
-                        <Text style={[styles.unreadBadgeText, { color: themeColors.white, fontFamily: typography.fontFamily.bold }]}>
+                      <View style={[styles.unreadBadge, { backgroundColor: casino.goldPrimary }]}>
+                        <Text style={[styles.unreadBadgeText, { color: casino.goldTextOnPrimary, fontFamily: typography.fontFamily.bold }]}>
                           {unreadCount}
                         </Text>
                       </View>
                     )}
                   </View>
-                  <Ionicons name="chevron-forward" size={16} color={colors.text.muted} style={{ marginLeft: 6 }} />
+                  <Ionicons name="chevron-forward" size={16} color={casino.goldPrimary} style={{ marginLeft: 6 }} />
                 </View>
-              </View>
+              </LinearGradient>
 
               {/* Chat Card Body: Bubbles Feed & Tap-To-Chat Input Bar */}
               <View style={styles.chatCardBody}>
@@ -667,11 +716,11 @@ export function CustomerHomeView() {
                           <React.Fragment key={msg.id || idx}>
                             {showDateDivider && (
                               <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 6, gap: 8 }}>
-                                <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border.default }} />
-                                <Text style={{ fontSize: 10.5, color: colors.text.muted, fontFamily: typography.fontFamily.semiBold }}>
+                                <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: casino.cardBorder }} />
+                                <Text style={{ fontSize: 10.5, color: casino.textMuted, fontFamily: typography.fontFamily.semiBold }}>
                                   {formatDateSeparatorLabel(msg.createdAt)}
                                 </Text>
-                                <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border.default }} />
+                                <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: casino.cardBorder }} />
                               </View>
                             )}
                             {isFromSupport ? (
@@ -680,8 +729,8 @@ export function CustomerHomeView() {
                                   style={[
                                     styles.bubbleLeft,
                                     {
-                                      backgroundColor: colors.background.secondary,
-                                      borderColor: colors.border.default,
+                                      backgroundColor: casino.cardSecondaryBg,
+                                      borderColor: casino.cardBorder,
                                     },
                                   ]}
                                 >
@@ -690,36 +739,41 @@ export function CustomerHomeView() {
                                     style={[
                                       styles.bubbleTextLeft,
                                       {
-                                        color: colors.text.primary,
+                                        color: casino.textPrimary,
                                         fontFamily: unreadCount > 0 && idx === visibleMessages.length - 1 ? typography.fontFamily.semiBold : typography.fontFamily.regular,
                                       },
                                     ]}
                                   >
                                     {contentPreview}
                                   </Text>
-                                  <Text style={[styles.bubbleTimeLeft, { color: colors.text.muted }]}>
+                                  <Text style={[styles.bubbleTimeLeft, { color: casino.textMuted }]}>
                                     {bubbleTime}
                                   </Text>
                                 </View>
                               </View>
                             ) : (
                               <View style={styles.bubbleRowRight}>
-                                <View style={[styles.bubbleRight, { backgroundColor: colors.primary.default }]}>
-                                  <Text numberOfLines={3} style={styles.bubbleTextRight}>
+                                <LinearGradient
+                                  colors={casino.goldGradient}
+                                  start={{ x: 0, y: 0 }}
+                                  end={{ x: 1, y: 1 }}
+                                  style={styles.bubbleRight}
+                                >
+                                  <Text numberOfLines={3} style={[styles.bubbleTextRight, { color: casino.goldTextOnPrimary, fontFamily: typography.fontFamily.medium }]}>
                                     {contentPreview}
                                   </Text>
                                   <View style={styles.bubbleFooterRight}>
-                                    <Text style={styles.bubbleTimeRight}>
+                                    <Text style={[styles.bubbleTimeRight, { color: 'rgba(17, 19, 24, 0.72)' }]}>
                                       {bubbleTime} • {isMsgRead ? 'Seen' : isMsgDelivered ? 'Delivered' : 'Sent'}
                                     </Text>
                                     <Ionicons
                                       name={isMsgRead || isMsgDelivered ? 'checkmark-done' : 'checkmark'}
                                       size={13}
-                                      color={isMsgRead ? '#38BDF8' : colors.primary.contrast}
+                                      color={isMsgRead ? '#047857' : casino.goldTextOnPrimary}
                                       style={{ marginLeft: 3 }}
                                     />
                                   </View>
-                                </View>
+                                </LinearGradient>
                               </View>
                             )}
                           </React.Fragment>
@@ -732,8 +786,8 @@ export function CustomerHomeView() {
                         style={[
                           styles.bubbleLeft,
                           {
-                            backgroundColor: colors.background.secondary,
-                            borderColor: colors.border.default,
+                            backgroundColor: casino.cardSecondaryBg,
+                            borderColor: casino.cardBorder,
                           },
                         ]}
                       >
@@ -742,14 +796,14 @@ export function CustomerHomeView() {
                           style={[
                             styles.bubbleTextLeft,
                             {
-                              color: colors.text.primary,
+                              color: casino.textPrimary,
                               fontFamily: unreadCount > 0 ? typography.fontFamily.semiBold : typography.fontFamily.regular,
                             },
                           ]}
                         >
                           {activeConv.lastMessage}
                         </Text>
-                        <Text style={[styles.bubbleTimeLeft, { color: colors.text.muted }]}>
+                        <Text style={[styles.bubbleTimeLeft, { color: casino.textMuted }]}>
                           {formatTime(activeConv.lastMessageAt || activeConv.createdAt)}
                         </Text>
                       </View>
@@ -760,44 +814,92 @@ export function CustomerHomeView() {
                         style={[
                           styles.bubbleLeft,
                           {
-                            backgroundColor: colors.background.secondary,
-                            borderColor: colors.border.default,
+                            backgroundColor: casino.cardSecondaryBg,
+                            borderColor: casino.cardBorder,
                           },
                         ]}
                       >
-                        <Text style={[styles.bubbleTextLeft, { color: colors.text.primary, fontFamily: typography.fontFamily.regular }]}>
-                          {`Hi ${activeUser?.displayName || 'there'}! 👋 How can ${supportDisplayName} assist you today?`}
+                        <Text style={[styles.bubbleTextLeft, { color: casino.textPrimary, fontFamily: typography.fontFamily.regular }]}>
+                          {`Welcome ${activeUser?.displayName || 'VIP'}! ✦ How can ${supportDisplayName} assist you today?`}
                         </Text>
-                        <Text style={[styles.bubbleTimeLeft, { color: colors.text.muted }]}>
-                          Support Ready
+                        <Text style={[styles.bubbleTimeLeft, { color: casino.textMuted }]}>
+                          Concierge Ready
                         </Text>
                       </View>
                     </View>
                   )}
                 </View>
 
-                {/* Quick Messenger-Style Tap-To-Chat Input Bar */}
+                {/* Quick VIP Tap-To-Chat Input Bar */}
                 <View
                   style={[
                     styles.chatInputFauxBar,
                     {
-                      backgroundColor: isDark ? colors.background.primary : colors.background.secondary,
-                      borderColor: colors.border.default,
+                      backgroundColor: casino.inputBg,
+                      borderColor: casino.cardBorder,
                       borderRadius: radius.full,
                     },
                   ]}
                 >
-                  <Ionicons name="chatbubble-ellipses-outline" size={16} color={colors.text.muted} style={{ marginRight: 8 }} />
-                  <Text style={[styles.chatInputPlaceholder, { color: colors.text.muted, fontFamily: typography.fontFamily.regular }]}>
-                    Type a message to support...
+                  <Ionicons name="chatbubble-ellipses-outline" size={16} color={casino.goldPrimary} style={{ marginRight: 8 }} />
+                  <Text style={[styles.chatInputPlaceholder, { color: casino.textMuted, fontFamily: typography.fontFamily.regular }]}>
+                    Message your VIP host...
                   </Text>
-                  <View style={[styles.chatInputSendIcon, { backgroundColor: colors.primary.default }]}>
-                    <Ionicons name="arrow-up" size={13} color={colors.text.inverse} />
-                  </View>
+                  <LinearGradient
+                    colors={casino.goldGradient}
+                    style={styles.chatInputSendIcon}
+                  >
+                    <Ionicons name="arrow-up" size={13} color={casino.goldTextOnPrimary} />
+                  </LinearGradient>
                 </View>
               </View>
             </Pressable>
           </View>
+
+          {/* STAFF NOTES / NOTICE CARD (Compact preview down below; tap opens larger view) */}
+          {Boolean(customerNote && customerNote.trim()) && (
+            <View style={{ marginTop: 14 }}>
+              <Pressable
+                onPress={() => {
+                  playCasinoChipSfx();
+                  setNoteModalVisible(true);
+                }}
+                style={({ pressed }) => [
+                  styles.staffNoteCardSmall,
+                  {
+                    backgroundColor: casino.cardBg,
+                    borderColor: casino.cardGoldBorder,
+                    opacity: pressed ? 0.85 : 1,
+                  },
+                ]}
+              >
+                <View style={[styles.staffNoteIconBadgeSmall, { backgroundColor: casino.goldSoftBg }]}>
+                  <Ionicons name="document-text" size={16} color={casino.goldPrimary} />
+                </View>
+
+                <View style={{ flex: 1, marginRight: 4 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                    <Text style={{ fontSize: 11.5, fontFamily: typography.fontFamily.bold, color: casino.goldPrimary, letterSpacing: 0.4 }}>
+                      ✦ NOTICE FROM STAFF
+                    </Text>
+                    <View style={[styles.staffNoteTapBadge, { backgroundColor: casino.goldSoftBg }]}>
+                      <Text style={{ fontSize: 9.5, fontFamily: typography.fontFamily.medium, color: casino.goldPrimary }}>
+                        Tap to open
+                      </Text>
+                    </View>
+                  </View>
+                  <Text
+                    numberOfLines={1}
+                    style={{ fontSize: 13, color: casino.textPrimary, fontFamily: typography.fontFamily.regular }}
+                  >
+                    {customerNote.trim()}
+                  </Text>
+                </View>
+
+                <Ionicons name="chevron-forward" size={16} color={casino.goldPrimary} />
+              </Pressable>
+            </View>
+          )}
         </ScrollView>
 
         {/* Support Specialist Photo Full-Size Preview Lightbox */}
@@ -809,6 +911,90 @@ export function CustomerHomeView() {
           onClose={() => setAdminPhotoPreviewVisible(false)}
         />
 
+        {/* Staff Notice Larger View Modal */}
+        <Modal
+          visible={noteModalVisible}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setNoteModalVisible(false)}
+        >
+          <Pressable
+            style={styles.modalOverlay}
+            onPress={() => setNoteModalVisible(false)}
+          >
+            <Pressable
+              style={[
+                styles.noteModalContent,
+                {
+                  backgroundColor: casino.cardBg,
+                  borderColor: casino.cardGoldBorder,
+                },
+              ]}
+              onPress={(e) => e.stopPropagation()}
+            >
+              <View style={[styles.noteModalHeader, { borderBottomColor: casino.cardBorder }]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, marginRight: 12 }}>
+                  <View style={[styles.staffNoteIconBadge, { backgroundColor: casino.goldSoftBg }]}>
+                    <Ionicons name="document-text" size={18} color={casino.goldPrimary} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 15, fontFamily: typography.fontFamily.bold, color: casino.textPrimary }}>
+                      Notice from Staff
+                    </Text>
+                    <Text style={{ fontSize: 11, fontFamily: typography.fontFamily.medium, color: casino.textMuted }}>
+                      Official VIP account note
+                    </Text>
+                  </View>
+                </View>
+                <Pressable
+                  onPress={() => setNoteModalVisible(false)}
+                  hitSlop={12}
+                  style={[styles.noteModalCloseBtn, { backgroundColor: casino.cardSecondaryBg }]}
+                >
+                  <Ionicons name="close" size={18} color={casino.textPrimary} />
+                </Pressable>
+              </View>
+
+              <ScrollView
+                style={{ maxHeight: 320, marginTop: 14, marginBottom: 8 }}
+                contentContainerStyle={{ paddingBottom: 28 }}
+                showsVerticalScrollIndicator={true}
+              >
+                <Text
+                  selectable
+                  style={{
+                    fontSize: 14.5,
+                    lineHeight: 23,
+                    color: casino.textPrimary,
+                    fontFamily: typography.fontFamily.regular,
+                  }}
+                >
+                  {customerNote.trim()}
+                </Text>
+              </ScrollView>
+
+              {/* Close Button below with divider and generous spacing */}
+              <View style={[styles.noteModalFooter, { borderTopColor: casino.cardBorder }]}>
+                <Pressable
+                  onPress={() => setNoteModalVisible(false)}
+                  style={{ borderRadius: 14, overflow: 'hidden' }}
+                >
+                  <LinearGradient
+                    colors={casino.goldGradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.noteModalDoneBtn}
+                  >
+                    <Text style={{ color: casino.goldTextOnPrimary, fontFamily: typography.fontFamily.bold, fontSize: 14 }}>
+                      Close
+                    </Text>
+                  </LinearGradient>
+                </Pressable>
+              </View>
+            </Pressable>
+          </Pressable>
+        </Modal>
+
       </SafeAreaView>
     </View>
   );
@@ -816,6 +1002,51 @@ export function CustomerHomeView() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  casinoGlowTop: {
+    position: 'absolute',
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    top: -120,
+    right: -70,
+  },
+  casinoGlowEmerald: {
+    position: 'absolute',
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    bottom: 60,
+    left: -90,
+  },
+  vipAvatarRing: {
+    padding: 2,
+    borderRadius: 16,
+    borderWidth: 1.5,
+  },
+  vipBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginBottom: 1,
+  },
+  vipEyebrow: {
+    fontSize: 9.5,
+    letterSpacing: 1,
+  },
+  liveConciergePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  supportAvatarRing: {
+    padding: 1.5,
+    borderRadius: 15,
+    borderWidth: 1.2,
+  },
   scrollContent: { paddingHorizontal: 16, paddingTop: 10 },
   header: {
     flexDirection: 'row',
@@ -1012,6 +1243,79 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  staffNoteCard: {
+    borderRadius: 18,
+    borderWidth: 1.5,
+    padding: 16,
+  },
+  staffNoteCardSmall: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  staffNoteIconBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  staffNoteIconBadgeSmall: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  staffNoteTapBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1.5,
+    borderRadius: 6,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  noteModalContent: {
+    width: '100%',
+    maxWidth: 440,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+  },
+  noteModalHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingBottom: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(150, 150, 150, 0.2)',
+  },
+  noteModalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noteModalFooter: {
+    paddingTop: 16,
+    marginTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  noteModalDoneBtn: {
+    paddingVertical: 13,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
   },

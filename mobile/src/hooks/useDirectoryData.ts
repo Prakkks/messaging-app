@@ -13,6 +13,7 @@
 
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { fetchDirectoryUsersApi } from '../api/user.api';
+import { socketService } from '../services/socket.service';
 import {
   createCustomerApi,
   updateCustomerStatusApi,
@@ -159,6 +160,37 @@ export function useDirectoryData() {
       if (debounceTimer.current) clearTimeout(debounceTimer.current);
     };
   }, [searchQuery]);
+
+  // Live sync customer points updates (e.g. from Bulk Points or single adjustments)
+  useEffect(() => {
+    const socket = socketService.getSocket();
+    if (!socket) return;
+
+    const handlePointsUpdated = (payload: {
+      customerId?: string;
+      customerPoints?: number;
+    }) => {
+      if (!payload?.customerId || typeof payload.customerPoints !== 'number') return;
+      const cid = payload.customerId;
+      const nextPts = payload.customerPoints;
+
+      setUsers((prev) =>
+        prev.map((u) =>
+          u.id === cid || (u as any)._id === cid ? { ...u, customerPoints: nextPts } : u,
+        ),
+      );
+      for (const key of Object.keys(tabCache.current) as DirectoryFilter[]) {
+        tabCache.current[key].users = tabCache.current[key].users.map((u) =>
+          u.id === cid || (u as any)._id === cid ? { ...u, customerPoints: nextPts } : u,
+        );
+      }
+    };
+
+    socket.on('user:points_updated', handlePointsUpdated);
+    return () => {
+      socket.off('user:points_updated', handlePointsUpdated);
+    };
+  }, []);
 
   // Pull-to-refresh: forces re-fetch of current tab and refreshes tab counts
   const onRefresh = useCallback(() => {

@@ -84,12 +84,45 @@ export const adjustCustomerPointsSchema = z.object({
   }),
 });
 
+export const bulkAdjustCustomerPointsSchema = z.object({
+  body: z
+    .object({
+      action: z.enum(['ADD', 'SUBTRACT']),
+      points: z.number().int().positive('Points must be a positive integer').max(100000),
+      reason: z.string().trim().max(500).optional(),
+      negativePolicy: z.enum(['SKIP', 'CLAMP_TO_ZERO']).default('SKIP'),
+      isAllCustomers: z.boolean().optional(),
+      groupId: z.string().trim().optional(),
+      targetTier: z
+        .enum(['GT_50', 'GT_40', 'GT_10', 'LT_10', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM', 'DIAMOND'])
+        .optional(),
+      minPoints: z.coerce.number().int().min(0).optional(),
+      maxPoints: z.coerce.number().int().min(0).optional(),
+      recipientIds: z.array(z.string().trim()).optional(),
+    })
+    .refine(
+      (d) =>
+        Boolean(d.isAllCustomers) ||
+        Boolean(d.groupId) ||
+        Boolean(d.targetTier) ||
+        d.minPoints !== undefined ||
+        d.maxPoints !== undefined ||
+        (Array.isArray(d.recipientIds) && d.recipientIds.length > 0),
+      { message: 'Please select at least one target audience.' },
+    )
+    .refine(
+      (d) => d.minPoints === undefined || d.maxPoints === undefined || d.minPoints <= d.maxPoints,
+      { message: 'Lower points limit cannot be greater than upper points limit.' },
+    ),
+});
+
 // ── Inferred Types ─────────────────────────────────────────────────────────
 
-export type CreateCustomerInput        = z.infer<typeof createCustomerSchema>['body'];
-export type UpdateCustomerInput        = z.infer<typeof updateCustomerSchema>['body'];
-export type UpdateCustomerStatusInput  = z.infer<typeof updateCustomerStatusSchema>['body'];
-export type ResetCustomerPasswordInput = z.infer<typeof resetCustomerPasswordSchema>['body'];
-export type AdjustCustomerPointsInput  = z.infer<typeof adjustCustomerPointsSchema>['body'];
-export type ListCustomersQuery         = z.infer<typeof listCustomersQuerySchema>['query'];
+export type CreateCustomerInput             = z.infer<typeof createCustomerSchema>['body'];
+export type UpdateCustomerInput             = z.infer<typeof updateCustomerSchema>['body'];
+export type UpdateCustomerStatusInput       = z.infer<typeof updateCustomerStatusSchema>['body'];
+export type ResetCustomerPasswordInput      = z.infer<typeof resetCustomerPasswordSchema>['body'];
+export type AdjustCustomerPointsInput       = z.infer<typeof adjustCustomerPointsSchema>['body'];
+export type BulkAdjustCustomerPointsInput   = z.infer<typeof bulkAdjustCustomerPointsSchema>['body'];
+export type ListCustomersQuery              = z.infer<typeof listCustomersQuerySchema>['query'];
 

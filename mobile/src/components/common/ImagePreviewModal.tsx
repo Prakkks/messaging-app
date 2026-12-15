@@ -16,7 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, colors as themeColors } from '../../theme/index';
-import { getInitials, resolveAvatarUrl, resolveHighResMediaUrl } from '../../utils/formatters';
+import { getInitials, resolveAvatarUrl } from '../../utils/formatters';
 import { savePhotoToDevice } from '../../utils/mediaSave';
 
 export interface ImagePreviewModalProps {
@@ -46,7 +46,6 @@ export function ImagePreviewModal({
   const insets = useSafeAreaInsets();
 
   const [imageError, setImageError] = useState(false);
-  const [hdFailed, setHdFailed] = useState(false);
   const [zoomScale, setZoomScale] = useState(1);
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -60,14 +59,11 @@ export function ImagePreviewModal({
 
   const rawUrl = imageUrl || avatarKey;
   const resolvedUrl = resolveAvatarUrl(rawUrl || undefined);
-  const hdUrl = resolveHighResMediaUrl(rawUrl || undefined);
-  // Show lightweight standard image initially; upgrade to HD when zoomed in
-  const activeDisplayUrl = zoomScale > 1 && hdUrl && !hdFailed ? hdUrl : resolvedUrl;
+  const activeDisplayUrl = resolvedUrl;
 
   useEffect(() => {
     if (visible) {
       setImageError(false);
-      setHdFailed(false);
       setZoomScale(1);
       setSaveSuccess(false);
       zoomAnim.setValue(1);
@@ -107,11 +103,11 @@ export function ImagePreviewModal({
   };
 
   const handleZoomIn = () => {
-    applyZoom(zoomScale + 0.5);
+    applyZoom(Number((zoomScale + 0.5).toFixed(1)));
   };
 
   const handleZoomOut = () => {
-    applyZoom(zoomScale - 0.5);
+    applyZoom(Number((zoomScale - 0.5).toFixed(1)));
   };
 
   const handleResetZoom = () => {
@@ -132,16 +128,12 @@ export function ImagePreviewModal({
     lastTapRef.current = now;
   };
 
-  // Save photo to device gallery (prefers HD version if available, falls back to standard)
+  // Save photo to device gallery
   const handleSavePhoto = async () => {
     if (!resolvedUrl) return;
     setIsSaving(true);
     try {
-      const targetUrl = hdUrl && !hdFailed ? hdUrl : resolvedUrl;
-      let result = await savePhotoToDevice(targetUrl);
-      if (!result.success && targetUrl !== resolvedUrl) {
-        result = await savePhotoToDevice(resolvedUrl);
-      }
+      const result = await savePhotoToDevice(resolvedUrl);
       if (result.success) {
         setSaveSuccess(true);
         setTimeout(() => setSaveSuccess(false), 3500);
@@ -167,7 +159,8 @@ export function ImagePreviewModal({
 
   const windowDim = Dimensions.get('window');
   const isLandscape = windowDim.width > windowDim.height;
-  const imageSize = Math.min(windowDim.width - 32, isLandscape ? windowDim.height - 180 : 380);
+  const imageWidth = windowDim.width - 24;
+  const imageHeight = isLandscape ? windowDim.height - 140 : Math.min(windowDim.height * 0.68, 560);
 
   const content = (
     <View style={[styles.backdrop, !useModal && styles.overlayBackdrop]}>
@@ -228,8 +221,8 @@ export function ImagePreviewModal({
               style={[
                 styles.imageCard,
                 {
-                  width: imageSize,
-                  height: imageSize,
+                  width: imageWidth,
+                  height: imageHeight,
                   borderRadius: 20,
                   backgroundColor: backgroundColor || 'transparent',
                   transform: [
@@ -246,11 +239,7 @@ export function ImagePreviewModal({
                   style={[styles.fullImage, { borderRadius: 20 }]}
                   resizeMode="contain"
                   onError={() => {
-                    if (activeDisplayUrl === hdUrl && hdUrl !== resolvedUrl) {
-                      setHdFailed(true);
-                    } else {
-                      setImageError(true);
-                    }
+                    setImageError(true);
                   }}
                 />
               ) : (
@@ -259,7 +248,7 @@ export function ImagePreviewModal({
                     style={[
                       styles.initialsText,
                       {
-                        fontSize: Math.round(imageSize * 0.35),
+                        fontSize: Math.round(Math.min(imageWidth, imageHeight) * 0.35),
                         fontFamily: typography.fontFamily.bold,
                       },
                     ]}

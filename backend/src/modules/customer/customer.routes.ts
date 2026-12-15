@@ -8,6 +8,7 @@ import {
   updateCustomerStatusSchema,
   resetCustomerPasswordSchema,
   adjustCustomerPointsSchema,
+  bulkAdjustCustomerPointsSchema,
   listCustomersQuerySchema,
 } from './customer.schemas.js';
 import {
@@ -19,6 +20,7 @@ import {
   resetCustomerPasswordHandler,
   deleteCustomerHandler,
   adjustCustomerPointsHandler,
+  bulkAdjustCustomerPointsHandler,
 } from './customer.controller.js';
 
 export const customerRouter: ExpressRouter = Router();
@@ -71,6 +73,14 @@ customerRouter.post(
   requireRole(Role.SUPER_ADMIN),
   validate(resetCustomerPasswordSchema),
   resetCustomerPasswordHandler,
+);
+
+// POST /api/v1/customers/points/bulk — Bulk add or subtract points across customers (ADMIN or SUPER_ADMIN)
+customerRouter.post(
+  '/points/bulk',
+  requireRole(Role.ADMIN, Role.SUPER_ADMIN),
+  validate(bulkAdjustCustomerPointsSchema),
+  bulkAdjustCustomerPointsHandler,
 );
 
 // POST /api/v1/customers/:id/points — Add or subtract customer transaction points (ADMIN or SUPER_ADMIN)

@@ -372,11 +372,21 @@ export default function BroadcastComposeScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'bottom']} style={[styles.container, { backgroundColor: colors.background.primary }]}>
+    <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
 
-      {/* Clean Top Header */}
-      <View style={[styles.headerBar, { borderBottomColor: colors.border.default }]}>
+      {/* Clean Top Header (Permanently pinned safely below the notch / status bar) */}
+      <View
+        style={[
+          styles.headerBar,
+          {
+            paddingTop: insets.top + (Platform.OS === 'android' ? 8 : 4),
+            paddingBottom: 12,
+            borderBottomColor: colors.border.default,
+            backgroundColor: colors.background.primary,
+          },
+        ]}
+      >
         <Pressable
           onPress={() => router.back()}
           hitSlop={12}
@@ -1096,7 +1106,7 @@ export default function BroadcastComposeScreen() {
           )}
         </SafeAreaView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 

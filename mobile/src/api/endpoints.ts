@@ -57,6 +57,7 @@ export const CustomerEndpoint = {
   UPDATE:          (id: string) => `${CUSTOMERS}/${id}`,
   UPDATE_STATUS:   (id: string) => `${CUSTOMERS}/${id}/status`,
   ADJUST_POINTS:   (id: string) => `${CUSTOMERS}/${id}/points`,
+  BULK_POINTS:     `${CUSTOMERS}/points/bulk`,
   RESET_PASSWORD:  (id: string) => `${CUSTOMERS}/${id}/reset-password`,
   DELETE:          (id: string) => `${CUSTOMERS}/${id}`,
 } as const;

@@ -22,6 +22,9 @@ export interface IMessage extends Document {
   deliveredAt?:      Date;
   isRead?:           boolean;
   readAt?:           Date;
+  isDeleted?:        boolean;
+  deletedAt?:        Date;
+  deletedBy?:        Types.ObjectId;
   expiresAt:         Date;            // TTL field — auto-deleted after 30 days
   createdAt:         Date;
   // No updatedAt — messages are immutable
@@ -113,6 +116,17 @@ const messageSchema = new Schema<IMessage>(
     },
     readAt: {
       type: Date,
+    },
+    isDeleted: {
+      type:    Boolean,
+      default: false,
+    },
+    deletedAt: {
+      type: Date,
+    },
+    deletedBy: {
+      type: Schema.Types.ObjectId,
+      ref:  'User',
     },
     expiresAt: {
       type:    Date,

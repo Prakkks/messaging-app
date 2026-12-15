@@ -11,9 +11,11 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useTheme } from '../../theme/index';
+import { getCasinoPalette } from '../../theme/casino';
 import { useAuthStore } from '../../store/auth.store';
 import {
   fetchCompanyInfoApi,
@@ -24,6 +26,7 @@ import {
 import { CUSTOMER_SUPPORT_CONFIG, APP_CONFIG } from '../../config/env';
 import { socketService } from '../../services/socket.service';
 import { MovingStripeBanner } from '../common/index';
+import { playCasinoChipSfx } from '../../utils/casinoSfx';
 
 type FilterType = 'all' | 'notices' | 'offers';
 
@@ -323,51 +326,58 @@ export function CustomerUpdatesView() {
   const visibleFeedCount = filteredAnnouncements.length + filteredOffers.length;
 
   const bottomClearance = Math.max(insets.bottom, 16) + 84;
+  const casino = useMemo(() => getCasinoPalette(isDark), [isDark]);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+    <View style={[styles.container, { backgroundColor: casino.bgGradient[0] }]}>
       <StatusBar style={isDark ? 'light' : 'dark'} />
+      <LinearGradient colors={casino.bgGradient} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} />
+      <View style={[styles.casinoGlowTop, { backgroundColor: casino.goldPrimary, opacity: isDark ? 0.10 : 0.11 }]} pointerEvents="none" />
+      <View style={[styles.casinoGlowEmerald, { backgroundColor: casino.emeraldAccent, opacity: isDark ? 0.08 : 0.06 }]} pointerEvents="none" />
 
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-        {/* Minimalist Top Header */}
+        {/* VIP Club Header */}
         <View
           style={[
             styles.header,
             {
-              borderBottomColor: colors.border.default,
+              borderBottomColor: casino.cardBorder,
             },
           ]}
         >
           <Text
             style={[
               styles.headerEyebrow,
-              { color: colors.text.muted, fontFamily: typography.fontFamily.semiBold },
+              { color: casino.goldPrimary, fontFamily: typography.fontFamily.bold },
             ]}
           >
-            ABOUT & UPDATES
+            ✦ VIP CLUB & PROMOTIONS
           </Text>
           <Text
             style={[
               styles.headerTitle,
-              { color: colors.text.primary, fontFamily: typography.fontFamily.bold },
+              { color: casino.textPrimary, fontFamily: typography.fontFamily.bold },
             ]}
           >
             Information
           </Text>
         </View>
           {tickerItems.length > 0 && (
-            <MovingStripeBanner
-              items={tickerItems}
-              badgeLabel="ANNOUNCEMENTS"
-              badgeIcon="megaphone"
-              durationMs={32000}
-              onPressItem={(item) => {
-                if (typeof item === 'object' && item.id) {
-                  const matched = announcements.find((a) => a.id === item.id);
-                  if (matched) setSelectedAnnouncement(matched);
-                }
-              }}
-            />
+            <View style={{ paddingHorizontal: 16, paddingTop: 10 }}>
+              <MovingStripeBanner
+                items={tickerItems}
+                badgeLabel="ANNOUNCEMENTS"
+                badgeIcon="megaphone"
+                durationMs={32000}
+                variant="casino"
+                onPressItem={(item) => {
+                  if (typeof item === 'object' && item.id) {
+                    const matched = announcements.find((a) => a.id === item.id);
+                    if (matched) setSelectedAnnouncement(matched);
+                  }
+                }}
+              />
+            </View>
           )}
 
         <ScrollView
@@ -378,45 +388,48 @@ export function CustomerUpdatesView() {
             <RefreshControl
               refreshing={isRefreshing}
               onRefresh={onRefresh}
-              tintColor={colors.primary.default}
+              tintColor={casino.goldPrimary}
             />
           }
           showsVerticalScrollIndicator={false}
         >
-          {/* Moving stripe announcement banner */}
-        
-
-          {/* Minimalist Company Identity Card */}
+          {/* VIP Club Identity Card */}
           <View
             style={[
               styles.companyHeroCard,
               {
-                backgroundColor: colors.background.card,
-                borderColor: colors.border.default,
+                backgroundColor: casino.cardBg,
+                borderColor: casino.cardGoldBorder,
+                borderWidth: 1.2,
                 borderRadius: radius.xl,
+                overflow: 'hidden',
               },
             ]}
           >
+            <LinearGradient
+              colors={casino.goldGradient}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.heroGoldTopLine}
+            />
             <View style={styles.companyIdentityRow}>
-              <View
+              <LinearGradient
+                colors={casino.goldGradient}
                 style={[
                   styles.companyMark,
                   {
-                    backgroundColor: isDark
-                      ? 'rgba(255,255,255,0.06)'
-                      : `${colors.primary.default}12`,
                     borderRadius: radius.lg,
                   },
                 ]}
               >
-                <Ionicons name="business-outline" size={22} color={colors.primary.default} />
-              </View>
+                <Ionicons name="diamond" size={20} color={casino.goldTextOnPrimary} />
+              </LinearGradient>
 
               <View style={{ flex: 1 }}>
                 <Text
                   style={[
                     styles.companyName,
-                    { color: colors.text.primary, fontFamily: typography.fontFamily.bold },
+                    { color: casino.textPrimary, fontFamily: typography.fontFamily.bold },
                   ]}
                 >
                   {companyInfo.companyName || APP_CONFIG.name}
@@ -425,7 +438,7 @@ export function CustomerUpdatesView() {
                   <Text
                     style={[
                       styles.companySubLabel,
-                      { color: colors.text.muted, fontFamily: typography.fontFamily.medium },
+                      { color: casino.goldPrimary, fontFamily: typography.fontFamily.semiBold },
                     ]}
                   >
                     {companyInfo.supportDisplayName}
@@ -438,7 +451,7 @@ export function CustomerUpdatesView() {
               <Text
                 style={[
                   styles.companyDescription,
-                  { color: colors.text.secondary, fontFamily: typography.fontFamily.regular },
+                  { color: casino.textSecondary, fontFamily: typography.fontFamily.regular },
                 ]}
               >
                 {companyInfo.description}
@@ -449,16 +462,16 @@ export function CustomerUpdatesView() {
               <View
                 style={[
                   styles.metaSection,
-                  { borderTopColor: colors.border.default },
+                  { borderTopColor: casino.cardBorder },
                 ]}
               >
                 {Boolean(companyInfo.supportHours) && (
                   <View style={styles.metaRow}>
-                    <Ionicons name="time-outline" size={15} color={colors.text.muted} />
+                    <Ionicons name="time-outline" size={15} color={casino.goldPrimary} />
                     <Text
                       style={[
                         styles.metaLabel,
-                        { color: colors.text.muted, fontFamily: typography.fontFamily.medium },
+                        { color: casino.textMuted, fontFamily: typography.fontFamily.medium },
                       ]}
                     >
                       Hours
@@ -466,7 +479,7 @@ export function CustomerUpdatesView() {
                     <Text
                       style={[
                         styles.metaValue,
-                        { color: colors.text.primary, fontFamily: typography.fontFamily.semiBold },
+                        { color: casino.textPrimary, fontFamily: typography.fontFamily.semiBold },
                       ]}
                     >
                       {companyInfo.supportHours}
@@ -476,11 +489,11 @@ export function CustomerUpdatesView() {
 
                 {Boolean(companyInfo.address) && (
                   <View style={styles.metaRow}>
-                    <Ionicons name="location-outline" size={15} color={colors.text.muted} />
+                    <Ionicons name="location-outline" size={15} color={casino.goldPrimary} />
                     <Text
                       style={[
                         styles.metaLabel,
-                        { color: colors.text.muted, fontFamily: typography.fontFamily.medium },
+                        { color: casino.textMuted, fontFamily: typography.fontFamily.medium },
                       ]}
                     >
                       Office
@@ -488,7 +501,7 @@ export function CustomerUpdatesView() {
                     <Text
                       style={[
                         styles.metaValue,
-                        { color: colors.text.primary, fontFamily: typography.fontFamily.semiBold },
+                        { color: casino.textPrimary, fontFamily: typography.fontFamily.semiBold },
                       ]}
                     >
                       {companyInfo.address}
@@ -499,24 +512,24 @@ export function CustomerUpdatesView() {
             )}
           </View>
 
-          {/* Direct Contact Channels — Minimalist List Card */}
+          {/* Direct Contact Channels — VIP Concierge List Card */}
           {contactActions.length > 0 && (
             <View style={styles.sectionBlock}>
               <Text
                 style={[
                   styles.sectionEyebrow,
-                  { color: colors.text.muted, fontFamily: typography.fontFamily.semiBold },
+                  { color: casino.goldPrimary, fontFamily: typography.fontFamily.bold },
                 ]}
               >
-                CONTACT CHANNELS
+                ✦ CONCIERGE CHANNELS
               </Text>
 
               <View
                 style={[
                   styles.contactListCard,
                   {
-                    backgroundColor: colors.background.card,
-                    borderColor: colors.border.default,
+                    backgroundColor: casino.cardBg,
+                    borderColor: casino.cardBorder,
                     borderRadius: radius.xl,
                   },
                 ]}
@@ -534,20 +547,18 @@ export function CustomerUpdatesView() {
                         style={[
                           styles.contactIconWrap,
                           {
-                            backgroundColor: isDark
-                              ? 'rgba(255,255,255,0.05)'
-                              : colors.background.secondary,
+                            backgroundColor: casino.goldSoftBg,
                           },
                         ]}
                       >
-                        <Ionicons name={item.icon} size={16} color={colors.primary.default} />
+                        <Ionicons name={item.icon} size={16} color={casino.goldPrimary} />
                       </View>
 
                       <View style={{ flex: 1 }}>
                         <Text
                           style={[
                             styles.contactRowLabel,
-                            { color: colors.text.muted, fontFamily: typography.fontFamily.medium },
+                            { color: casino.textMuted, fontFamily: typography.fontFamily.medium },
                           ]}
                         >
                           {item.label}
@@ -556,21 +567,21 @@ export function CustomerUpdatesView() {
                           numberOfLines={1}
                           style={[
                             styles.contactRowValue,
-                            { color: colors.text.primary, fontFamily: typography.fontFamily.semiBold },
+                            { color: casino.textPrimary, fontFamily: typography.fontFamily.semiBold },
                           ]}
                         >
                           {item.value}
                         </Text>
                       </View>
 
-                      <Ionicons name="arrow-up-outline" size={15} color={colors.text.muted} style={{ transform: [{ rotate: '45deg' }] }} />
+                      <Ionicons name="arrow-up-outline" size={15} color={casino.goldPrimary} style={{ transform: [{ rotate: '45deg' }] }} />
                     </Pressable>
 
                     {idx < contactActions.length - 1 && (
                       <View
                         style={[
                           styles.rowHairline,
-                          { backgroundColor: colors.border.default },
+                          { backgroundColor: casino.cardBorder },
                         ]}
                       />
                     )}
@@ -580,16 +591,16 @@ export function CustomerUpdatesView() {
             </View>
           )}
 
-          {/* Social Links — Minimalist Chips */}
+          {/* Social Links — VIP Gold Chips */}
           {socialLinks.length > 0 && (
             <View style={styles.sectionBlock}>
               <Text
                 style={[
                   styles.sectionEyebrow,
-                  { color: colors.text.muted, fontFamily: typography.fontFamily.semiBold },
+                  { color: casino.goldPrimary, fontFamily: typography.fontFamily.bold },
                 ]}
               >
-                CONNECT WITH US
+                ✦ CONNECT WITH US
               </Text>
 
               <View style={styles.socialChipsWrap}>
@@ -600,18 +611,18 @@ export function CustomerUpdatesView() {
                     style={({ pressed }) => [
                       styles.socialChip,
                       {
-                        backgroundColor: colors.background.card,
-                        borderColor: colors.border.default,
+                        backgroundColor: casino.cardBg,
+                        borderColor: casino.cardGoldBorder,
                         borderRadius: radius.lg,
                         opacity: pressed ? 0.75 : 1,
                       },
                     ]}
                   >
-                    <Ionicons name={social.icon} size={15} color={colors.primary.default} />
+                    <Ionicons name={social.icon} size={15} color={casino.goldPrimary} />
                     <Text
                       style={[
                         styles.socialChipLabel,
-                        { color: colors.text.primary, fontFamily: typography.fontFamily.semiBold },
+                        { color: casino.textPrimary, fontFamily: typography.fontFamily.semiBold },
                       ]}
                     >
                       {social.label}
@@ -628,13 +639,11 @@ export function CustomerUpdatesView() {
               <Text
                 style={[
                   styles.sectionEyebrow,
-                  { color: colors.text.muted, fontFamily: typography.fontFamily.semiBold, marginBottom: 0 },
+                  { color: casino.goldPrimary, fontFamily: typography.fontFamily.bold, marginBottom: 0 },
                 ]}
               >
-                NOTICES & SPECIAL OFFERS
+                ✦ NOTICES & SPECIAL OFFERS
               </Text>
-
-           
             </View>
 
             {visibleFeedCount === 0 ? (
@@ -642,17 +651,17 @@ export function CustomerUpdatesView() {
                 style={[
                   styles.emptyUpdatesCard,
                   {
-                    backgroundColor: colors.background.card,
-                    borderColor: colors.border.default,
+                    backgroundColor: casino.cardBg,
+                    borderColor: casino.cardBorder,
                     borderRadius: radius.xl,
                   },
                 ]}
               >
-                <Ionicons name="sparkles-outline" size={20} color={colors.text.muted} />
+                <Ionicons name="sparkles-outline" size={20} color={casino.goldPrimary} />
                 <Text
                   style={[
                     styles.emptyUpdatesText,
-                    { color: colors.text.muted, fontFamily: typography.fontFamily.medium },
+                    { color: casino.textMuted, fontFamily: typography.fontFamily.medium },
                   ]}
                 >
                   No active notices or special offers right now.
@@ -667,18 +676,24 @@ export function CustomerUpdatesView() {
                     style={[
                       styles.feedCard,
                       {
-                        backgroundColor: colors.background.card,
-                        borderColor: colors.border.default,
+                        backgroundColor: casino.cardBg,
+                        borderColor: casino.cardGoldBorder,
+                        borderWidth: 1.2,
                         borderRadius: radius.xl,
                       },
                     ]}
                   >
-                  
+                    <View style={[styles.vipOfferTag, { backgroundColor: casino.goldSoftBg, borderColor: casino.cardGoldBorder }]}>
+                      <Ionicons name="sparkles" size={11} color={casino.goldPrimary} />
+                      <Text style={{ fontSize: 10, fontFamily: typography.fontFamily.bold, color: casino.goldPrimary, letterSpacing: 0.6 }}>
+                        VIP SPECIAL OFFER
+                      </Text>
+                    </View>
 
                     <Text
                       style={[
                         styles.feedCardTitle,
-                        { color: colors.text.primary, fontFamily: typography.fontFamily.bold },
+                        { color: casino.textPrimary, fontFamily: typography.fontFamily.bold },
                       ]}
                     >
                       {item.title}
@@ -688,7 +703,7 @@ export function CustomerUpdatesView() {
                       <Text
                         style={[
                           styles.feedCardBody,
-                          { color: colors.text.secondary, fontFamily: typography.fontFamily.regular },
+                          { color: casino.textSecondary, fontFamily: typography.fontFamily.regular },
                         ]}
                       >
                         {item.benefit}
@@ -701,12 +716,15 @@ export function CustomerUpdatesView() {
                 {filteredAnnouncements.map((item) => (
                   <Pressable
                     key={item.id}
-                    onPress={() => setSelectedAnnouncement(item)}
+                    onPress={() => {
+                      playCasinoChipSfx();
+                      setSelectedAnnouncement(item);
+                    }}
                     style={({ pressed }) => [
                       styles.feedCard,
                       {
-                        backgroundColor: colors.background.card,
-                        borderColor: colors.border.default,
+                        backgroundColor: casino.cardBg,
+                        borderColor: casino.cardBorder,
                         borderRadius: radius.xl,
                         opacity: pressed ? 0.85 : 1,
                       },
@@ -717,16 +735,14 @@ export function CustomerUpdatesView() {
                         style={[
                           styles.tagPill,
                           {
-                            backgroundColor: isDark
-                              ? 'rgba(255,255,255,0.07)'
-                              : colors.background.secondary,
+                            backgroundColor: casino.goldSoftBg,
                           },
                         ]}
                       >
                         <Text
                           style={[
                             styles.tagPillText,
-                            { color: colors.text.secondary, fontFamily: typography.fontFamily.semiBold },
+                            { color: casino.goldPrimary, fontFamily: typography.fontFamily.bold },
                           ]}
                         >
                           {item.tag || 'NOTICE'}
@@ -737,7 +753,7 @@ export function CustomerUpdatesView() {
                         <Text
                           style={[
                             styles.dateText,
-                            { color: colors.text.muted, fontFamily: typography.fontFamily.regular },
+                            { color: casino.textMuted, fontFamily: typography.fontFamily.regular },
                           ]}
                         >
                           {item.date}
@@ -748,7 +764,7 @@ export function CustomerUpdatesView() {
                     <Text
                       style={[
                         styles.feedCardTitle,
-                        { color: colors.text.primary, fontFamily: typography.fontFamily.bold },
+                        { color: casino.textPrimary, fontFamily: typography.fontFamily.bold },
                       ]}
                     >
                       {item.title}
@@ -758,7 +774,7 @@ export function CustomerUpdatesView() {
                       <Text
                         style={[
                           styles.feedCardBody,
-                          { color: colors.text.secondary, fontFamily: typography.fontFamily.regular },
+                          { color: casino.textSecondary, fontFamily: typography.fontFamily.regular },
                         ]}
                         numberOfLines={3}
                       >
@@ -789,26 +805,26 @@ export function CustomerUpdatesView() {
             style={[
               styles.modalSheet,
               {
-                backgroundColor: colors.background.card,
-                borderColor: colors.border.default,
+                backgroundColor: casino.cardBg,
+                borderColor: casino.cardGoldBorder,
                 paddingBottom: insets.bottom + 24,
               },
             ]}
           >
-            <View style={styles.modalHandle} />
+            <View style={[styles.modalHandle, { backgroundColor: casino.goldPrimary }]} />
 
             <View style={styles.modalHeaderRow}>
               <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <View
                   style={[
                     styles.tagPill,
-                    { backgroundColor: `${colors.primary.default}15` },
+                    { backgroundColor: casino.goldSoftBg },
                   ]}
                 >
                   <Text
                     style={[
                       styles.tagPillText,
-                      { color: colors.primary.default, fontFamily: typography.fontFamily.bold },
+                      { color: casino.goldPrimary, fontFamily: typography.fontFamily.bold },
                     ]}
                   >
                     {selectedAnnouncement?.tag || 'NOTICE'}
@@ -818,7 +834,7 @@ export function CustomerUpdatesView() {
                   <Text
                     style={[
                       styles.dateText,
-                      { color: colors.text.muted, fontFamily: typography.fontFamily.regular },
+                      { color: casino.textMuted, fontFamily: typography.fontFamily.regular },
                     ]}
                   >
                     {selectedAnnouncement?.date}
@@ -832,13 +848,11 @@ export function CustomerUpdatesView() {
                 style={[
                   styles.closeBtn,
                   {
-                    backgroundColor: isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : colors.background.secondary,
+                    backgroundColor: casino.cardSecondaryBg,
                   },
                 ]}
               >
-                <Ionicons name="close" size={18} color={colors.text.primary} />
+                <Ionicons name="close" size={18} color={casino.textPrimary} />
               </Pressable>
             </View>
 
@@ -846,7 +860,7 @@ export function CustomerUpdatesView() {
               <Text
                 style={[
                   styles.modalTitle,
-                  { color: colors.text.primary, fontFamily: typography.fontFamily.bold },
+                  { color: casino.textPrimary, fontFamily: typography.fontFamily.bold },
                 ]}
               >
                 {selectedAnnouncement?.title}
@@ -855,7 +869,7 @@ export function CustomerUpdatesView() {
               <Text
                 style={[
                   styles.modalBody,
-                  { color: colors.text.secondary, fontFamily: typography.fontFamily.regular },
+                  { color: casino.textSecondary, fontFamily: typography.fontFamily.regular },
                 ]}
               >
                 {selectedAnnouncement?.content || 'No additional details provided.'}
@@ -871,6 +885,40 @@ export function CustomerUpdatesView() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  casinoGlowTop: {
+    position: 'absolute',
+    width: 300,
+    height: 300,
+    borderRadius: 150,
+    top: -120,
+    right: -80,
+  },
+  casinoGlowEmerald: {
+    position: 'absolute',
+    width: 260,
+    height: 260,
+    borderRadius: 130,
+    bottom: 80,
+    left: -90,
+  },
+  heroGoldTopLine: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 2.5,
+  },
+  vipOfferTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginBottom: 8,
   },
   header: {
     paddingHorizontal: 18,

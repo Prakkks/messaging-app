@@ -12,10 +12,12 @@ import {
   ConversationStatus,
 } from '../../models/types/enums.js';
 import { getSocketIO } from '../../realtime/socket.server.js';
+import { resolveTargetCustomerIds } from '../broadcast/broadcast.service.js';
 import type {
   CreateCustomerInput,
   UpdateCustomerInput,
   AdjustCustomerPointsInput,
+  BulkAdjustCustomerPointsInput,
   ListCustomersQuery,
 } from './customer.schemas.js';
 
@@ -369,6 +371,233 @@ export async function adjustCustomerPoints(
     customerPoints: finalBalance,
     adjustment: latestEntry,
     pointsHistory: updatedCustomer.pointsHistory,
+  };
+}
+
+export interface BulkPointsSkippedItem {
+  id: string;
+  displayName: string;
+  username: string;
+  currentPoints: number;
+}
+
+export interface BulkAdjustPointsResult {
+  action: 'ADD' | 'SUBTRACT';
+  points: number;
+  negativePolicy: 'SKIP' | 'CLAMP_TO_ZERO';
+  totalTargeted: number;
+  updatedCount: number;
+  clampedCount: number;
+  skippedCount: number;
+  alreadyZeroCount: number;
+  skippedCustomers: BulkPointsSkippedItem[];
+}
+
+export async function bulkAdjustCustomerPoints(
+  input: BulkAdjustCustomerPointsInput,
+  adminId: string,
+): Promise<BulkAdjustPointsResult> {
+  const targetIds = await resolveTargetCustomerIds(
+    {
+      isAllCustomers: input.isAllCustomers,
+      groupId: input.groupId,
+      targetTier: input.targetTier,
+      minPoints: input.minPoints,
+      maxPoints: input.maxPoints,
+      recipientIds: input.recipientIds,
+    },
+    adminId,
+  );
+
+  const validObjectIds = targetIds
+    .filter((id) => mongoose.isValidObjectId(id))
+    .map((id) => new mongoose.Types.ObjectId(id));
+
+  if (validObjectIds.length === 0) {
+    throw ApiError.badRequest('No valid customers matched the selected target.');
+  }
+
+  const customers = await User.find({
+    _id: { $in: validObjectIds },
+    role: Role.CUSTOMER,
+  })
+    .select('_id displayName username customerPoints')
+    .lean();
+
+  if (customers.length === 0) {
+    throw ApiError.badRequest('No customers matched the selected target.');
+  }
+
+  const adjustedAt = new Date();
+  const adjustedByObjId = mongoose.isValidObjectId(adminId)
+    ? new mongoose.Types.ObjectId(adminId)
+    : undefined;
+
+  const CHUNK_SIZE = 200;
+  let updatedCount = 0;
+  let clampedCount = 0;
+  let skippedCount = 0;
+  let alreadyZeroCount = 0;
+  const skippedCustomers: BulkPointsSkippedItem[] = [];
+  const socketUpdates: Array<{ customerId: string; customerPoints: number; adjustment: any }> = [];
+
+  for (let i = 0; i < customers.length; i += CHUNK_SIZE) {
+    const chunk = customers.slice(i, i + CHUNK_SIZE);
+    const bulkOps: any[] = [];
+    const pendingSocketChunk: Array<{ customerId: string; customerPoints: number; adjustment: any }> = [];
+
+    for (const c of chunk) {
+      const currentPts = Math.max(0, c.customerPoints || 0);
+      const cid = c._id.toString();
+
+      if (input.action === 'ADD') {
+        const newBal = currentPts + input.points;
+        const entry = {
+          action: 'ADD' as const,
+          points: input.points,
+          reason: input.reason || '',
+          adjustedBy: adjustedByObjId,
+          adjustedAt,
+          balanceAfter: newBal,
+        };
+        bulkOps.push({
+          updateOne: {
+            filter: { _id: c._id, role: Role.CUSTOMER },
+            update: {
+              $inc: { customerPoints: input.points },
+              $push: {
+                pointsHistory: {
+                  $each: [entry],
+                  $position: 0,
+                  $slice: 100,
+                },
+              },
+            },
+          },
+        });
+        pendingSocketChunk.push({ customerId: cid, customerPoints: newBal, adjustment: entry });
+      } else {
+        // SUBTRACT action
+        if (input.negativePolicy === 'SKIP') {
+          if (currentPts < input.points) {
+            skippedCount += 1;
+            if (currentPts === 0) alreadyZeroCount += 1;
+            if (skippedCustomers.length < 50) {
+              skippedCustomers.push({
+                id: cid,
+                displayName: c.displayName || c.username,
+                username: c.username,
+                currentPoints: currentPts,
+              });
+            }
+            continue;
+          }
+
+          const newBal = currentPts - input.points;
+          const entry = {
+            action: 'SUBTRACT' as const,
+            points: input.points,
+            reason: input.reason || '',
+            adjustedBy: adjustedByObjId,
+            adjustedAt,
+            balanceAfter: newBal,
+          };
+          bulkOps.push({
+            updateOne: {
+              filter: { _id: c._id, role: Role.CUSTOMER, customerPoints: { $gte: input.points } },
+              update: {
+                $inc: { customerPoints: -input.points },
+                $push: {
+                  pointsHistory: {
+                    $each: [entry],
+                    $position: 0,
+                    $slice: 100,
+                  },
+                },
+              },
+            },
+          });
+          pendingSocketChunk.push({ customerId: cid, customerPoints: newBal, adjustment: entry });
+        } else {
+          // CLAMP_TO_ZERO
+          if (currentPts <= 0) {
+            skippedCount += 1;
+            alreadyZeroCount += 1;
+            if (skippedCustomers.length < 50) {
+              skippedCustomers.push({
+                id: cid,
+                displayName: c.displayName || c.username,
+                username: c.username,
+                currentPoints: 0,
+              });
+            }
+            continue;
+          }
+
+          const deduct = Math.min(input.points, currentPts);
+          const newBal = currentPts - deduct;
+          if (currentPts < input.points) {
+            clampedCount += 1;
+          }
+          const entry = {
+            action: 'SUBTRACT' as const,
+            points: deduct,
+            reason: input.reason || '',
+            adjustedBy: adjustedByObjId,
+            adjustedAt,
+            balanceAfter: newBal,
+          };
+          bulkOps.push({
+            updateOne: {
+              filter: { _id: c._id, role: Role.CUSTOMER, customerPoints: { $gte: deduct } },
+              update: {
+                $inc: { customerPoints: -deduct },
+                $push: {
+                  pointsHistory: {
+                    $each: [entry],
+                    $position: 0,
+                    $slice: 100,
+                  },
+                },
+              },
+            },
+          });
+          pendingSocketChunk.push({ customerId: cid, customerPoints: newBal, adjustment: entry });
+        }
+      }
+    }
+
+    if (bulkOps.length > 0) {
+      const bulkRes = await User.bulkWrite(bulkOps, { ordered: false });
+      const modified = bulkRes.modifiedCount ?? 0;
+      updatedCount += modified;
+      if (modified > 0) {
+        socketUpdates.push(...pendingSocketChunk);
+      }
+    }
+  }
+
+  // Emit real-time points updates to admins & affected customers
+  try {
+    const io = getSocketIO();
+    for (const payload of socketUpdates) {
+      io.to(`user:${payload.customerId}`).emit('user:points_updated', payload);
+      io.to('admins').emit('user:points_updated', payload);
+    }
+  } catch {
+    // Non-blocking
+  }
+
+  return {
+    action: input.action,
+    points: input.points,
+    negativePolicy: input.negativePolicy,
+    totalTargeted: customers.length,
+    updatedCount,
+    clampedCount,
+    skippedCount,
+    alreadyZeroCount,
+    skippedCustomers,
   };
 }
 

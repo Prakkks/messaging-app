@@ -54,6 +54,7 @@ function RootStackNavigation() {
         <Stack.Screen name="broadcast-compose"   options={{ headerShown: false }} />
         <Stack.Screen name="broadcast-group"     options={{ headerShown: false }} />
         <Stack.Screen name="broadcast-history"   options={{ headerShown: false }} />
+        <Stack.Screen name="bulk-points"         options={{ headerShown: false }} />
         <Stack.Screen name="modal"               options={{ presentation: 'modal' }} />
       </Stack>
     </View>

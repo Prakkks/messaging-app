@@ -326,6 +326,7 @@ export default function UniversalConversationScreen() {
     handleInputTyping,
     pinMessage,
     unpinMessage,
+    deleteMessage,
   } = useConversation({
     conversationId: params.conversationId,
     customerId: params.customerId,
@@ -379,6 +380,7 @@ export default function UniversalConversationScreen() {
   // Image & Video preview modals
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [previewVideoUrl, setPreviewVideoUrl] = useState<{ url: string; title?: string } | null>(null);
+  const [partnerPhotoModalVisible, setPartnerPhotoModalVisible] = useState(false);
 
   // Pending photo and video confirmation modals (crop, watch, caption before send)
   const [pendingPhoto, setPendingPhoto] = useState<{
@@ -668,6 +670,11 @@ export default function UniversalConversationScreen() {
             ? params.userName
             : (partnerUser?.username ? `@${partnerUser.username}` : (partnerUser?.displayName || 'Chat Partner'))));
   const partnerName = isSelfChat ? `${basePartnerName} (You)` : basePartnerName;
+  const partnerUsername =
+    partnerUser?.username ||
+    (params.userName?.startsWith('@') ? params.userName.slice(1) : undefined) ||
+    (params as any).username ||
+    '';
   const isPartnerOnline = Boolean(partnerUser?.isOnline);
 
   const isNearBottomRef = useRef(true);
@@ -852,13 +859,13 @@ export default function UniversalConversationScreen() {
       const result = useCamera
         ? await ImagePicker.launchCameraAsync({
             mediaTypes: ['images'],
-            allowsEditing: true,
-            quality: 0.65,
+            allowsEditing: false,
+            quality: 0.75,
           })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
-            allowsEditing: true,
-            quality: 0.65,
+            allowsEditing: false,
+            quality: 0.75,
           });
 
       if (!result.canceled && result.assets?.[0]) {
@@ -941,6 +948,22 @@ export default function UniversalConversationScreen() {
       setPendingPhoto(null);
     } finally {
       setIsSendingMedia(false);
+    }
+  };
+
+  const handleCropPendingPhoto = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.75,
+      });
+      if (!result.canceled && result.assets?.[0]) {
+        const cropped = result.assets[0];
+        setPendingPhoto((prev) => (prev ? { ...prev, uri: cropped.uri } : null));
+      }
+    } catch (err: any) {
+      console.warn('[conversation] Crop error:', err?.message);
     }
   };
 
@@ -1091,8 +1114,12 @@ export default function UniversalConversationScreen() {
             <Ionicons name="arrow-back" size={24} color={colors.text.primary} />
           </Pressable>
 
-          {/* User / Partner Avatar with online indicator */}
-          <View style={styles.avatarWrap}>
+          {/* User / Partner Avatar with online indicator (Click to view full photo) */}
+          <Pressable
+            onPress={() => setPartnerPhotoModalVisible(true)}
+            style={({ pressed }) => [styles.avatarWrap, pressed && { opacity: 0.8 }]}
+            accessibilityLabel={`View ${partnerName}'s photo`}
+          >
             <Avatar
               avatarKey={partnerUser?.avatarKey}
               name={partnerName}
@@ -1107,10 +1134,19 @@ export default function UniversalConversationScreen() {
                 },
               ]}
             />
-          </View>
+          </Pressable>
 
-          {/* Header Info — Name + Active/Not Active status or Typing */}
-          <View style={styles.headerInfo}>
+          {/* Header Info — Tapping header opens the 3-dot customer info & notes settings */}
+          <Pressable
+            style={({ pressed }) => [styles.headerInfo, pressed && { opacity: 0.85 }]}
+            onPress={() => {
+              if (isAdminOrSuperAdmin && isCustomerConversation) {
+                handleOpenAdminActions();
+              }
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Open customer settings and admin notes"
+          >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'nowrap' }}>
               <Text
                 numberOfLines={1}
@@ -1119,18 +1155,28 @@ export default function UniversalConversationScreen() {
                   {
                     color: colors.text.primary,
                     fontFamily: typography.fontFamily.bold,
-                    maxWidth: isCustomerConversation ? '60%' : '100%',
+                    maxWidth: isCustomerConversation ? '65%' : '100%',
                   },
                 ]}
               >
                 {partnerName}
               </Text>
-             
+              {Boolean(partnerUsername && !isCustomer) && (
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontSize: 12,
+                    color: colors.text.muted,
+                    fontFamily: typography.fontFamily.regular,
+                  }}
+                >
+                  @{partnerUsername}
+                </Text>
+              )}
             </View>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'nowrap' }}>
-
-             {isCustomerConversation && typingUsers.length === 0 && (() => {
+              {isCustomerConversation && typingUsers.length === 0 && (() => {
                 const rank = getCustomerRank(customerPoints, isDark);
                 return (
                   <View
@@ -1148,32 +1194,32 @@ export default function UniversalConversationScreen() {
                   </View>
                 );
               })()}
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.statusText,
-                {
-                  color:
-                    typingUsers.length > 0
-                      ? colors.primary.default
-                      : isPartnerOnline
-                      ? colors.status.online
-                      : colors.text.muted,
-                  fontFamily: typography.fontFamily.medium,
-                  fontStyle: typingUsers.length > 0 ? 'italic' : 'normal',
-                },
-              ]}
-            >
-              {typingUsers.length > 0
-                ? isCustomer
-                  ? `${supportDisplayName} is typing...`
-                  : `${typingUsers[0].displayName} is typing...`
-                : isPartnerOnline
-                ? 'Active now '
-                : 'Offline'}
-            </Text>
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.statusText,
+                  {
+                    color:
+                      typingUsers.length > 0
+                        ? colors.primary.default
+                        : isPartnerOnline
+                        ? colors.status.online
+                        : colors.text.muted,
+                    fontFamily: typography.fontFamily.medium,
+                    fontStyle: typingUsers.length > 0 ? 'italic' : 'normal',
+                  },
+                ]}
+              >
+                {typingUsers.length > 0
+                  ? isCustomer
+                    ? `${supportDisplayName} is typing...`
+                    : `${typingUsers[0].displayName} is typing...`
+                  : isPartnerOnline
+                  ? 'Active now'
+                  : 'Offline'}
+              </Text>
             </View>
-          </View>
+          </Pressable>
 
           {/* Header Actions (Search Toggle & 3-Dot Admin Controls) */}
           <View style={styles.headerRight}>
@@ -1710,7 +1756,28 @@ export default function UniversalConversationScreen() {
                         );
                       })()}
 
-                      {/* 1. Image Attachment Render (Frameless edge-to-edge, no blue/border box) */}
+                      {/* Deleted Message Placeholder */}
+                      {msg.isDeleted ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 2 }}>
+                          <Ionicons
+                            name="ban-outline"
+                            size={14}
+                            color={isBubbleRight ? 'rgba(255, 255, 255, 0.7)' : colors.text.muted}
+                          />
+                          <Text
+                            style={{
+                              fontStyle: 'italic',
+                              fontSize: 13,
+                              color: isBubbleRight ? 'rgba(255, 255, 255, 0.8)' : colors.text.muted,
+                              fontFamily: typography.fontFamily.regular,
+                            }}
+                          >
+                            This message was deleted
+                          </Text>
+                        </View>
+                      ) : (
+                        <>
+                          {/* 1. Image Attachment Render (Frameless edge-to-edge, no blue/border box) */}
                       {imageAsset && (
                         <Pressable
                           onPress={() => {
@@ -1833,6 +1900,8 @@ export default function UniversalConversationScreen() {
                           </Text>
                         </View>
                       )}
+                      </>
+                    )}
 
                       {!isMediaOnly && (
                         <View style={styles.bubbleFooter}>
@@ -1953,6 +2022,45 @@ export default function UniversalConversationScreen() {
                                 style={[styles.compactActionText, { fontFamily: typography.fontFamily.medium }]}
                               >
                                 Copy
+                              </Text>
+                            </Pressable>
+                          </>
+                        )}
+
+                        {/* Delete for Everyone option (Self or Admin) */}
+                        {Boolean((isBubbleRight || isAdminOrSuperAdmin) && !msg.isDeleted) && (
+                          <>
+                            <View style={styles.compactActionRowDivider} />
+                            <Pressable
+                              onPress={() => {
+                                setActionMenuMessage(null);
+                                Alert.alert(
+                                  'Delete Message',
+                                  'Are you sure you want to delete this message? It will be deleted for everyone in this conversation.',
+                                  [
+                                    { text: 'Cancel', style: 'cancel' },
+                                    {
+                                      text: 'Delete for Everyone',
+                                      style: 'destructive',
+                                      onPress: () => void deleteMessage(msg.id),
+                                    },
+                                  ]
+                                );
+                              }}
+                              style={({ pressed }) => [styles.compactActionRow, pressed && { opacity: 0.7 }]}
+                            >
+                              <Ionicons name="trash-outline" size={14} color={colors.status.error} />
+                              <Text
+                                numberOfLines={1}
+                                style={[
+                                  styles.compactActionText,
+                                  {
+                                    fontFamily: typography.fontFamily.medium,
+                                    color: colors.status.error,
+                                  },
+                                ]}
+                              >
+                                Delete
                               </Text>
                             </Pressable>
                           </>
@@ -2365,6 +2473,15 @@ export default function UniversalConversationScreen() {
         onClose={() => setPreviewImageUrl(null)}
       />
 
+      {/* Partner Avatar Full-Screen Preview Modal */}
+      <ImagePreviewModal
+        visible={partnerPhotoModalVisible}
+        avatarKey={partnerUser?.avatarKey || (conversation?.customer as any)?.avatarKey}
+        name={partnerName}
+        subtitle={partnerUsername ? `@${partnerUsername}` : undefined}
+        onClose={() => setPartnerPhotoModalVisible(false)}
+      />
+
       {/* Full-Screen Video Player Modal */}
       <VideoPlayerModal
         visible={Boolean(previewVideoUrl)}
@@ -2382,7 +2499,7 @@ export default function UniversalConversationScreen() {
         onRequestClose={() => setShowAdminActions(false)}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={styles.adminModalBackdrop}
         >
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowAdminActions(false)} />
@@ -2399,10 +2516,10 @@ export default function UniversalConversationScreen() {
             <View style={styles.adminModalHeader}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.adminModalTitle, { color: colors.text.primary, fontFamily: typography.fontFamily.bold }]}>
-                  Points and Notes
+                  Customer Information & Notes
                 </Text>
                 <Text style={[styles.adminModalSub, { color: colors.text.muted, fontFamily: typography.fontFamily.regular }]}>
-                  {partnerName}
+                  {partnerName} {partnerUsername ? `(@${partnerUsername})` : ''}
                 </Text>
               </View>
               <Pressable onPress={() => setShowAdminActions(false)} hitSlop={10}>
@@ -2411,10 +2528,60 @@ export default function UniversalConversationScreen() {
             </View>
 
             <ScrollView
-              keyboardShouldPersistTaps="always"
+              keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
-              style={{ maxHeight: 420 }}
+              style={{ maxHeight: 460 }}
             >
+              {/* Customer Details Summary */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  padding: 12,
+                  borderRadius: 14,
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.03)',
+                  marginBottom: 12,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: colors.border.default,
+                }}
+              >
+                <Avatar avatarKey={partnerUser?.avatarKey} name={partnerName} size={40} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 15, fontFamily: typography.fontFamily.bold, color: colors.text.primary }}>
+                    {partnerName}
+                  </Text>
+                  {Boolean(partnerUsername) && (
+                    <Text style={{ fontSize: 13, fontFamily: typography.fontFamily.medium, color: colors.primary.default }}>
+                      @{partnerUsername}
+                    </Text>
+                  )}
+                  {Boolean((partnerUser as any)?.email) && (
+                    <Text style={{ fontSize: 11, fontFamily: typography.fontFamily.regular, color: colors.text.muted }}>
+                      {(partnerUser as any)?.email}
+                    </Text>
+                  )}
+                </View>
+                <View
+                  style={{
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 8,
+                    backgroundColor: isPartnerOnline ? `${colors.status.online}20` : `${colors.text.muted}20`,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontFamily: typography.fontFamily.semiBold,
+                      color: isPartnerOnline ? colors.status.online : colors.text.muted,
+                    }}
+                  >
+                    {isPartnerOnline ? 'Active' : 'Offline'}
+                  </Text>
+                </View>
+              </View>
+
               {/* Customer Transaction Score Card & Points Adjustment */}
               {/* CustomerPointsCard handles Add Points and Subtract Points */}
               <CustomerPointsCard
@@ -2435,7 +2602,7 @@ export default function UniversalConversationScreen() {
 
               {/* Admin Internal Notes */}
               <Text style={[styles.sectionHeading, { color: colors.text.primary, fontFamily: typography.fontFamily.semiBold, marginTop: 4 }]}>
-                Admin Internal Notes
+                Admin Notes for Customer
               </Text>
               <TextInput
                 style={[
@@ -2447,7 +2614,7 @@ export default function UniversalConversationScreen() {
                     fontFamily: typography.fontFamily.regular,
                   },
                 ]}
-                placeholder="Write private notes about this customer or inquiry (never visible to customer)..."
+                placeholder="Write notes or instructions for this customer (visible to customer on their home page)..."
                 placeholderTextColor={colors.text.muted}
                 value={adminNoteText}
                 onChangeText={setAdminNoteText}
@@ -2494,6 +2661,7 @@ export default function UniversalConversationScreen() {
           }
           onClose={() => setPendingPhoto(null)}
           onSend={handleConfirmSendPhoto}
+          onCrop={handleCropPendingPhoto}
           isSending={isSendingMedia}
         />
       )}
@@ -2528,6 +2696,7 @@ function PendingPhotoModal({
   onChangeCaption,
   onClose,
   onSend,
+  onCrop,
   isSending,
 }: {
   visible: boolean;
@@ -2536,6 +2705,7 @@ function PendingPhotoModal({
   onChangeCaption: (c: string) => void;
   onClose: () => void;
   onSend: () => void;
+  onCrop?: () => void;
   isSending: boolean;
 }) {
   if (!visible || !uri) return null;
@@ -2550,7 +2720,26 @@ function PendingPhotoModal({
           <Text style={{ color: themeColors.white, fontSize: 16, fontWeight: '700' }}>
             Preview Photo
           </Text>
-          <View style={{ width: 38 }} />
+          {onCrop ? (
+            <Pressable
+              onPress={onCrop}
+              hitSlop={8}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                backgroundColor: 'rgba(255,255,255,0.18)',
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                borderRadius: 16,
+              }}
+            >
+              <Ionicons name="crop" size={15} color={themeColors.white} />
+              <Text style={{ color: themeColors.white, fontSize: 13, fontWeight: '600' }}>Crop</Text>
+            </Pressable>
+          ) : (
+            <View style={{ width: 38 }} />
+          )}
         </View>
 
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 12 }}>

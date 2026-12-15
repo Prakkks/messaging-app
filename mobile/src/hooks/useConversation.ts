@@ -34,6 +34,7 @@ import {
   markConversationReadApi,
   pinMessageApi,
   unpinMessageApi,
+  deleteMessageApi,
 } from '../api/conversation.api';
 import type {
   ConversationItem,
@@ -319,11 +320,28 @@ export function useConversation(options?: UseConversationOptions) {
       setConversation((prev) => (prev ? { ...prev, pins: payload.pins } : null));
     };
 
+    const handleMessageDeleted = (payload: { messageId: string; conversationId: string }) => {
+      if (payload.conversationId !== activeConversationIdRef.current) return;
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === payload.messageId
+            ? {
+                ...m,
+                isDeleted: true,
+                content: 'This message was deleted',
+                mediaAssets: [],
+              }
+            : m
+        )
+      );
+    };
+
     const setupSocketListeners = async () => {
       const socket = socketService.getSocket() || (await socketService.connect());
       if (!socket || !isMounted) return;
       activeSocket = socket;
       socket.on('message:new', handleNewMessage);
+      socket.on('message:deleted', handleMessageDeleted);
       socket.on('conversation:delivered', handleConversationDelivered);
       socket.on('conversation:read', handleConversationRead);
       socket.on('typing:update', handleTypingUpdate);
@@ -338,6 +356,7 @@ export function useConversation(options?: UseConversationOptions) {
       typingUserTimersRef.current = {};
       if (activeSocket) {
         activeSocket.off('message:new', handleNewMessage);
+        activeSocket.off('message:deleted', handleMessageDeleted);
         activeSocket.off('conversation:delivered', handleConversationDelivered);
         activeSocket.off('conversation:read', handleConversationRead);
         activeSocket.off('typing:update', handleTypingUpdate);
@@ -842,6 +861,36 @@ export function useConversation(options?: UseConversationOptions) {
     }
   }, [conversation?.id, conversation?.pins]);
 
+  const deleteMessage = useCallback(
+    async (messageId: string) => {
+      if (!conversation?.id) return;
+      // Optimistic update
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                isDeleted: true,
+                content: 'This message was deleted',
+                mediaAssets: [],
+              }
+            : m
+        )
+      );
+
+      if (conversation.id.startsWith('conv-mock')) {
+        return;
+      }
+
+      try {
+        await deleteMessageApi(conversation.id, messageId);
+      } catch (err) {
+        console.warn('[useConversation] Delete message API error:', err);
+      }
+    },
+    [conversation?.id]
+  );
+
   return {
     conversation,
     messages,
@@ -860,6 +909,7 @@ export function useConversation(options?: UseConversationOptions) {
     handleInputTyping,
     pinMessage,
     unpinMessage,
+    deleteMessage,
     refresh: initConversation,
   };
 }

@@ -86,6 +86,8 @@ export interface FetchDirectoryUsersParams {
   role?: string;
   search?: string;
   accountStatus?: string;
+  minPoints?: number;
+  maxPoints?: number;
 }
 
 export interface DirectoryUsersResponse {

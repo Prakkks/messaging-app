@@ -189,16 +189,117 @@ export async function deleteBroadcastHistory(broadcastId: string) {
   return { success: true };
 }
 
+export interface AudienceTargetFilter {
+  groupId?: string;
+  recipientIds?: string[];
+  isAllCustomers?: boolean;
+  targetTier?: 'GT_50' | 'GT_40' | 'GT_10' | 'LT_10' | 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM' | 'DIAMOND';
+  minPoints?: number;
+  maxPoints?: number;
+}
+
+function buildActiveCustomerPointsQuery(minPoints?: number, maxPoints?: number): Record<string, any> {
+  const base: Record<string, any> = {
+    role: Role.CUSTOMER,
+    accountStatus: AccountStatus.ACTIVE,
+  };
+  const hasLower = minPoints !== undefined;
+  const hasUpper = maxPoints !== undefined;
+  const effectiveMin = hasLower ? minPoints! : 0;
+
+  if (effectiveMin === 0 && hasUpper) {
+    base.$or = [
+      { customerPoints: { $gte: 0, $lte: maxPoints } },
+      { customerPoints: { $exists: false } },
+      { customerPoints: null },
+    ];
+  } else if (effectiveMin > 0 || hasUpper) {
+    base.customerPoints = { $gte: effectiveMin };
+    if (hasUpper) {
+      base.customerPoints.$lte = maxPoints;
+    }
+  }
+  return base;
+}
+
+/**
+ * Shared customer audience resolver used by Broadcasts and Bulk Points.
+ * Deduplicates across All Customers, Broadcast Group, Point Bracket, and explicit IDs.
+ */
+export async function resolveTargetCustomerIds(
+  payload: AudienceTargetFilter,
+  excludeUserId?: string,
+): Promise<string[]> {
+  const targetIdSet = new Set<string>();
+
+  const addActiveCustomers = async () => {
+    const allCustomers = await User.find({
+      role: Role.CUSTOMER,
+      accountStatus: AccountStatus.ACTIVE,
+    })
+      .select('_id')
+      .lean();
+    for (const c of allCustomers) {
+      targetIdSet.add(c._id.toString());
+    }
+  };
+
+  if (payload.isAllCustomers) {
+    await addActiveCustomers();
+  }
+
+  if (payload.groupId) {
+    const group = await BroadcastGroup.findById(payload.groupId).lean();
+    if (!group) {
+      throw ApiError.notFound('Selected group not found');
+    }
+    if (group.isAllCustomers) {
+      await addActiveCustomers();
+    } else if (group.memberIds && group.memberIds.length > 0) {
+      for (const mId of group.memberIds) {
+        targetIdSet.add(mId.toString());
+      }
+    }
+  }
+
+  if (payload.recipientIds && Array.isArray(payload.recipientIds)) {
+    for (const rId of payload.recipientIds) {
+      if (rId) targetIdSet.add(rId);
+    }
+  }
+
+  if (payload.targetTier) {
+    const range = TIER_POINTS_RANGE[payload.targetTier];
+    if (range) {
+      const tierFilter = buildActiveCustomerPointsQuery(range.min, range.max);
+      const tierCustomers = await User.find(tierFilter).select('_id').lean();
+      for (const c of tierCustomers) {
+        targetIdSet.add(c._id.toString());
+      }
+    }
+  }
+
+  if (payload.minPoints !== undefined || payload.maxPoints !== undefined) {
+    const rangeFilter = buildActiveCustomerPointsQuery(payload.minPoints, payload.maxPoints);
+    const rangeCustomers = await User.find(rangeFilter).select('_id').lean();
+    for (const c of rangeCustomers) {
+      targetIdSet.add(c._id.toString());
+    }
+  }
+
+  if (excludeUserId) {
+    targetIdSet.delete(excludeUserId);
+  }
+
+  return Array.from(targetIdSet);
+}
+
 // ── 6. Send Broadcast Message ───────────────────────────────────────────────
 export async function sendBroadcastMessage(
   callerId: string,
-  payload: {
+  payload: AudienceTargetFilter & {
     title: string;
     content: string;
-    groupId?: string;
-    recipientIds?: string[];
-    isAllCustomers?: boolean;
-    targetTier?: 'GT_50' | 'GT_40' | 'GT_10' | 'LT_10' | 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM' | 'DIAMOND';
     channel?: 'NOTIFICATION' | 'MESSAGE' | 'BOTH';
     scheduledAt?: string | Date;
     actionType?: 'CHAT_SUPPORT' | 'PROMO_CODE' | 'INFO_NOTICE' | 'CLAIM_OFFER';
@@ -214,83 +315,8 @@ export async function sendBroadcastMessage(
 
   const callerObjectId = new Types.ObjectId(callerId);
 
-  // 1. Resolve Target Recipient IDs using lightweight lean _id projections
-  const targetIdSet = new Set<string>();
-
-  // Case A: All active customers
-  if (payload.isAllCustomers) {
-    const allCustomers = await User.find({
-      role: Role.CUSTOMER,
-      accountStatus: AccountStatus.ACTIVE,
-    })
-      .select('_id')
-      .lean();
-    for (const c of allCustomers) {
-      targetIdSet.add(c._id.toString());
-    }
-  }
-
-  // Case B: From a saved Broadcast Group
-  if (payload.groupId) {
-    const group = await BroadcastGroup.findById(payload.groupId).lean();
-    if (!group) {
-      throw ApiError.notFound('Selected broadcast group not found');
-    }
-    if (group.isAllCustomers) {
-      const allCustomers = await User.find({
-        role: Role.CUSTOMER,
-        accountStatus: AccountStatus.ACTIVE,
-      })
-        .select('_id')
-        .lean();
-      for (const c of allCustomers) {
-        targetIdSet.add(c._id.toString());
-      }
-    } else if (group.memberIds && group.memberIds.length > 0) {
-      for (const mId of group.memberIds) {
-        targetIdSet.add(mId.toString());
-      }
-    }
-  }
-
-  // Case C: Explicit list of recipient IDs
-  if (payload.recipientIds && Array.isArray(payload.recipientIds)) {
-    for (const rId of payload.recipientIds) {
-      targetIdSet.add(rId);
-    }
-  }
-
-  // Case D: Target by Customer Point Bracket
-  if (payload.targetTier) {
-    const range = TIER_POINTS_RANGE[payload.targetTier];
-    if (range) {
-      const tierFilter: Record<string, any> = {
-        role: Role.CUSTOMER,
-        accountStatus: AccountStatus.ACTIVE,
-      };
-      if (range.min === 0 && typeof range.max === 'number') {
-        tierFilter.$or = [
-          { customerPoints: { $gte: 0, $lte: range.max } },
-          { customerPoints: { $exists: false } },
-          { customerPoints: null },
-        ];
-      } else {
-        tierFilter.customerPoints = { $gte: range.min };
-        if (typeof range.max === 'number') {
-          tierFilter.customerPoints.$lte = range.max;
-        }
-      }
-      const tierCustomers = await User.find(tierFilter).select('_id').lean();
-      for (const c of tierCustomers) {
-        targetIdSet.add(c._id.toString());
-      }
-    }
-  }
-
-  // Never send to oneself
-  targetIdSet.delete(callerId);
-
-  const recipientIds = Array.from(targetIdSet);
+  // 1. Resolve Target Recipient IDs using shared audience resolver
+  const recipientIds = await resolveTargetCustomerIds(payload, callerId);
   if (recipientIds.length === 0) {
     throw ApiError.badRequest('No recipients found for this broadcast');
   }

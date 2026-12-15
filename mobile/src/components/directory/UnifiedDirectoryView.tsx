@@ -364,12 +364,36 @@ export function UnifiedDirectoryView({ tabs, activeTab, basePath }: UnifiedDirec
 
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
         {/* Top Header */}
-        <View style={styles.header}>
+        <View style={[styles.header, styles.headerRow]}>
           <View>
             <Text style={[styles.title, { color: colors.text.primary, fontFamily: typography.fontFamily.bold }]}>
               User Directory
             </Text>
           </View>
+
+          <Pressable
+            onPress={() => router.push(AppRoutes.BULK_POINTS as any)}
+            style={({ pressed }) => [
+              styles.bulkPointsBtn,
+              {
+                backgroundColor:
+                  mode === 'dark' ? 'rgba(245, 158, 11, 0.16)' : 'rgba(245, 158, 11, 0.12)',
+                borderColor: 'rgba(245, 158, 11, 0.45)',
+                opacity: pressed ? 0.75 : 1,
+              },
+            ]}
+          >
+            <Ionicons name="sparkles" size={14} color={themeColors.amber[500]} />
+            <Text
+              style={{
+                fontSize: 12.5,
+                fontFamily: typography.fontFamily.bold,
+                color: mode === 'dark' ? themeColors.amber[400] : themeColors.amber[600],
+              }}
+            >
+              Bulk Points
+            </Text>
+          </Pressable>
         </View>
 
         {/* Global Search Bar */}
@@ -794,6 +818,21 @@ export function UnifiedDirectoryView({ tabs, activeTab, basePath }: UnifiedDirec
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 6 },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  bulkPointsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
   superTitle: { fontSize: 11, letterSpacing: 1 },
   title: { fontSize: 20, marginTop: 2 },
   searchBarWrap: { paddingHorizontal: 16, marginVertical: 8 },

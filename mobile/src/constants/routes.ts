@@ -41,6 +41,7 @@ export const AppRoutes = {
   BROADCAST_COMPOSE: '/broadcast-compose',
   BROADCAST_GROUP: '/broadcast-group',
   BROADCAST_HISTORY: '/broadcast-history',
+  BULK_POINTS: '/bulk-points',
   MODAL: '/modal',
 } as const;
 

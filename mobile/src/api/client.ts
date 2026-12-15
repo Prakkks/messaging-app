@@ -346,11 +346,16 @@ apiClient.interceptors.response.use(
 
       processQueue(null, accessToken);
       return apiClient(originalRequest);
-    } catch (refreshError) {
-      // Refresh token is ALSO expired or revoked — cannot provide service
+    } catch (refreshError: any) {
       processQueue(refreshError, null);
-      await TokenService.clearTokens();
-      await terminateSession();
+      // ONLY terminate the session if the backend explicitly returned a 401/403 (invalid refresh token / revoked).
+      // If the error was a transient network error (server restarting, brief WiFi drop, 502/503), do NOT log the user out!
+      const status = refreshError?.response?.status;
+      const isAuthRevoked = status === 401 || status === 403;
+      if (isAuthRevoked) {
+        await TokenService.clearTokens();
+        await terminateSession();
+      }
       return Promise.reject(refreshError);
     } finally {
       isRefreshing = false;
