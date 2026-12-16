@@ -1,0 +1,50 @@
+name: Deploy Backend to Hostinger VPS
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    name: Pull, Build & Restart on VPS
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy over SSH to Hostinger VPS
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          script: |
+            set -e
+
+            # Load Node / NVM / pnpm / PM2 paths in non-interactive SSH session
+            [ -s "$HOME/.nvm/nvm.sh" ] && . "$HOME/.nvm/nvm.sh"
+            export PNPM_HOME="$HOME/.local/share/pnpm"
+            export PATH="$PNPM_HOME:$HOME/.npm-global/bin:/usr/local/bin:$PATH"
+
+            echo "📥 Pulling latest code from GitHub..."
+            cd ~/messaging-app
+            git pull origin main
+
+            echo "📦 Installing backend dependencies & building TypeScript..."
+            cd backend
+            pnpm install
+            pnpm run build
+
+            echo "🚀 Reloading PM2 backend process..."
+            if pm2 describe comm-backend > /dev/null 2>&1; then
+              pm2 restart comm-backend --update-env
+            else
+              pm2 start dist/server.js --name comm-backend
+            fi
+            pm2 save
+
+            echo "✅ Backend deployed and running!"
