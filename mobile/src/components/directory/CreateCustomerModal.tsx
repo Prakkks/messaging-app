@@ -199,7 +199,7 @@ export function CreateCustomerModal({
           ref={passwordInputRef}
           label="Initial Password"
           required
-          placeholder="Minimum 8 characters"
+          placeholder="Minimum 10 characters"
           value={password}
           onChangeText={(val) => {
             setPassword(val);

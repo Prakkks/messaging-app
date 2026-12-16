@@ -22,7 +22,7 @@ export const createCustomerSchema = z.object({
       .trim()
       .regex(/^[a-z0-9_.-]+$/, 'Username may only contain letters, numbers, _, ., -')
       .optional(),
-    password: z.string().min(8, 'Password must be at least 8 characters'),
+    password: z.string().min(10, 'Password must be at least 10 characters'),
     email: z.string().email('Invalid email address').toLowerCase().trim().optional(),
     avatarKey: z.string().optional(),
     businessStatus: z.nativeEnum(BusinessStatus).optional(),
@@ -58,7 +58,7 @@ export const updateCustomerStatusSchema = z.object({
 
 export const resetCustomerPasswordSchema = z.object({
   body: z.object({
-    newPassword: z.string().min(8, 'New password must be at least 8 characters'),
+    newPassword: z.string().min(10, 'New password must be at least 10 characters'),
   }),
 });
 

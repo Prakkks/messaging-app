@@ -133,7 +133,7 @@ export function ResetUserPasswordModal({
           ref={newPasswordInputRef}
           label="New Password"
           required
-          placeholder="Enter at least 8 characters"
+          placeholder="Enter at least 10 characters"
           value={newPassword}
           onChangeText={(val) => {
             setNewPassword(val);

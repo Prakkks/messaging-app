@@ -34,7 +34,10 @@ const envSchema = z.object({
   STORAGE_REGION: z.string().default('auto'),
   STORAGE_ACCESS_KEY_ID: z.string().optional(),
   STORAGE_SECRET_ACCESS_KEY: z.string().optional(),
-  STORAGE_ENDPOINT: z.string().url().optional(), // R2 / MinIO endpoint
+  STORAGE_ENDPOINT: z.preprocess(
+    (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
+    z.string().url().optional(),
+  ), // R2 / MinIO endpoint
   STORAGE_PRESIGNED_URL_EXPIRES: z.coerce.number().int().positive().default(900), // 15 min
 
   // ── Cleanup / Scheduler ───────────────────────────────────────────────────

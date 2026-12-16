@@ -6,7 +6,7 @@ import { DevicePlatform } from '../../models/types/enums.js';
 export const loginSchema = z.object({
   body: z.object({
     username: z.string().min(3).max(30).toLowerCase().trim(),
-    password: z.string().min(8, 'Password must be at least 8 characters'),
+    password: z.string().min(10, 'Password must be at least 10 characters'),
     deviceId: z.string().uuid('deviceId must be a valid UUID'),
     platform: z.nativeEnum(DevicePlatform),
     pushToken: z.string().optional(),
@@ -58,7 +58,7 @@ export const createCustomerSchema = z.object({
       .toLowerCase()
       .trim()
       .regex(/^[a-z0-9_.-]+$/, 'Username may only contain letters, numbers, _ . -'),
-    password: z.string().min(8, 'Password must be at least 8 characters'),
+    password: z.string().min(10, 'Password must be at least 10 characters'),
     displayName: z.string().min(2).max(80).trim(),
     email: z.string().email().toLowerCase().trim().optional(),
     avatarKey: z.string().optional(),
