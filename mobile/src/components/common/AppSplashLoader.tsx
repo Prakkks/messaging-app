@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme/index';
 import { colors as primitiveColors } from '../../theme/tokens/colors';
 import { useAuthStore } from '../../store/auth.store';
+import { APP_CONFIG } from '../../config/env';
 
 export interface AppSplashLoaderProps {
   customMessage?: string;
@@ -28,6 +29,7 @@ export function AppSplashLoader({ customMessage, onRetry }: AppSplashLoaderProps
 
   const restoreSession = useAuthStore((s) => s.restoreSession);
   const companyName = useAuthStore((s) => s.initData?.appConfig?.companyName);
+  const companyDescription = useAuthStore((s) => s.initData?.appConfig?.description);
 
   // Dynamic progress message state
   const [statusMessage, setStatusMessage] = useState(customMessage || 'Starting up...');
@@ -234,7 +236,7 @@ export function AppSplashLoader({ customMessage, onRetry }: AppSplashLoaderProps
               },
             ]}
           >
-            Let's Talk
+            {companyName || APP_CONFIG.name}
           </Text>
 
           {/* Tagline */}
@@ -247,7 +249,7 @@ export function AppSplashLoader({ customMessage, onRetry }: AppSplashLoaderProps
               },
             ]}
           >
-            Company & Customer Communication
+            {companyDescription || APP_CONFIG.subTitle}
           </Text>
 
           {/* Wave Dots Loading Indicator */}
@@ -380,31 +382,17 @@ export function AppSplashLoader({ customMessage, onRetry }: AppSplashLoaderProps
             </Text>
           </View>
 
-          {companyName ? (
-            <Text
-              style={[
-                styles.companyBrandText,
-                {
-                  color: colors.text.muted,
-                  fontFamily: typography.fontFamily.medium,
-                },
-              ]}
-            >
-              Powered by {companyName}
-            </Text>
-          ) : (
-            <Text
-              style={[
-                styles.companyBrandText,
-                {
-                  color: colors.text.muted,
-                  fontFamily: typography.fontFamily.regular,
-                },
-              ]}
-            >
-              Let's Talk Platform
-            </Text>
-          )}
+          <Text
+            style={[
+              styles.companyBrandText,
+              {
+                color: colors.text.muted,
+                fontFamily: typography.fontFamily.medium,
+              },
+            ]}
+          >
+            {companyName || APP_CONFIG.name}
+          </Text>
         </View>
       </Animated.View>
     </View>

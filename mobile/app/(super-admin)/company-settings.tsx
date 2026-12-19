@@ -364,7 +364,7 @@ export default function SuperAdminCompanySettingsScreen() {
   const handleAddAnnouncement = () => {
     const newItem: AnnouncementItem = {
       id: `ann-${Date.now()}`,
-      title: 'New Announcement',
+      title: '',
       date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       content: '',
       tag: 'Update',
@@ -401,8 +401,8 @@ export default function SuperAdminCompanySettingsScreen() {
   const handleAddOffer = () => {
     const newOffer: OfferItem = {
       id: `off-${Date.now()}`,
-      title: 'Special Offer',
-      benefit: 'Offer description or discount details',
+      title: '',
+      benefit: '',
       badge: 'Promo',
     };
     setOffers((prev) => [newOffer, ...prev]);
@@ -591,7 +591,7 @@ export default function SuperAdminCompanySettingsScreen() {
                   <TextInput
                     value={companyName}
                     onChangeText={setCompanyName}
-                    placeholder="e.g. Nexus Technologies Ltd."
+                    placeholder="e.g. johnnyWithShark"
                     placeholderTextColor={colors.text.muted}
                     style={[
                       styles.input,
@@ -648,7 +648,7 @@ export default function SuperAdminCompanySettingsScreen() {
                     onChangeText={setDescription}
                     multiline
                     numberOfLines={3}
-                    placeholder="Brief description about your organization"
+                    placeholder="e.g. Instant load and cash out with all your favorite slots 🎰"
                     placeholderTextColor={colors.text.muted}
                     style={[
                       styles.input,

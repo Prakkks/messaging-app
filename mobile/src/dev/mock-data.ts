@@ -196,7 +196,7 @@ export const MOCK_DIRECTORY_USERS: DirectoryUser[] = [
 
 export const MOCK_CUSTOMER_THREAD: CustomerChatThread = {
   id: 'conv-main-001',
-  companyName: 'Nexus Official Support',
+  companyName: 'johnnyWithShark Support',
   isOnline: true,
   unreadCount: 2,
   lastMessage: {
@@ -209,7 +209,7 @@ export const MOCK_CUSTOMER_THREAD: CustomerChatThread = {
   messages: [
     {
       id: 'msg-1',
-      text: 'Hello Alex! Welcome to Nexus Customer Support. How can we help you today?',
+      text: 'Hello Alex! Welcome to johnnyWithShark Customer Care. How can we help you today?',
       sender: 'agent',
       timestamp: '10:15 AM',
       isRead: true,
@@ -239,44 +239,16 @@ export const MOCK_CUSTOMER_THREAD: CustomerChatThread = {
 };
 
 export const MOCK_COMPANY_INFO = {
-  name: 'Nexus Technologies Ltd.',
-  description: 'Next-generation enterprise communication & cloud solutions.',
-  supportHours: 'Mon – Sat: 8:00 AM – 9:00 PM EST',
-  hotline: '+1 (800) 555-0199',
-  email: 'support@nexustechnologies.io',
-  website: 'https://nexustechnologies.io',
-  facebook: 'https://facebook.com/nexustechnologies',
-  address: '100 Innovation Way, Suite 400, New York, NY 10001',
-  announcements: [
-    {
-      id: 'ann-1',
-      title: 'Scheduled System Maintenance',
-      date: 'Nov 8, 2026',
-      content: 'Core cloud servers will undergo brief scheduled maintenance from 2:00 AM to 3:00 AM UTC.',
-      tag: 'Maintenance',
-    },
-    {
-      id: 'ann-2',
-      title: 'New Encrypted File Sharing Feature',
-      date: 'Nov 2, 2026',
-      content: 'You can now share files up to 100MB directly inside your support conversation.',
-      tag: 'Update',
-    },
-  ],
-  offers: [
-    {
-      id: 'off-1',
-      title: 'Annual Enterprise Plan Renewal',
-      benefit: 'Get 2 months free + priority 24/7 dedicated routing.',
-      badge: 'Save 20%',
-    },
-    {
-      id: 'off-2',
-      title: 'Security Audit Consultation',
-      benefit: 'Complimentary quarterly security check for your active team seats.',
-      badge: 'Free',
-    },
-  ],
+  name: 'johnnyWithShark',
+  description: 'Instant load and cash out with all your favorite slots 🎰',
+  supportHours: '',
+  hotline: '',
+  email: '',
+  website: '',
+  facebook: '',
+  address: '',
+  announcements: [],
+  offers: [],
 };
 
 // ── Admin Mock Data ───────────────────────────────────────────────────────────

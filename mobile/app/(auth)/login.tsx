@@ -347,10 +347,10 @@ export default function LoginScreen() {
                 </Text>
               </View>
               <Text style={[styles.appName, { fontFamily: typography.fontFamily.bold, color: casino.textPrimary }]}>
-                {APP_CONFIG.name || 'CommsApp'}
+                {companyInfo?.companyName || APP_CONFIG.name}
               </Text>
               <Text style={[styles.tagline, { fontFamily: typography.fontFamily.regular, color: casino.textMuted }]}>
-                {APP_CONFIG.subTitle || 'Private Club Communications'}
+                {companyInfo?.description || APP_CONFIG.subTitle}
               </Text>
             </View>
 

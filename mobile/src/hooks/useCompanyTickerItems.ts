@@ -57,16 +57,6 @@ export function useCompanyTickerItems(): StripeBannerItem[] {
       });
     }
 
-    // Default fallback if no announcements are configured in backend yet
-    if (items.length === 0) {
-      items.push(
-        { id: 'f-1', title: "Let's Talk — Real-time Company & Customer Communication", tag: 'Live' },
-        { id: 'f-2', title: 'End-to-End Encrypted Messaging & Voice Notes', tag: 'Secure' },
-        { id: 'f-3', title: 'Direct Customer Support & Announcements', tag: 'Support' }
-      );
-    }
-
     return items;
   }, [initData?.appConfig]);
 }
-

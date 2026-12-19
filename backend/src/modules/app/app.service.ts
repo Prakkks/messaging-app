@@ -193,9 +193,9 @@ export async function getAppInit(userId: string, userRole: Role): Promise<AppIni
 
   // 3. Resolve Company / App Configuration
   const appConfig = {
-    companyName: company?.companyName ?? 'Nexus Technologies Ltd.',
-    supportDisplayName: company?.supportDisplayName ?? 'Customer Support',
-    description: company?.description ?? '',
+    companyName: company?.companyName ?? 'johnnyWithShark',
+    supportDisplayName: company?.supportDisplayName ?? 'Customer Care',
+    description: company?.description ?? 'Instant load and cash out with all your favorite slots 🎰',
     supportHours: company?.supportHours ?? '',
     hotline: company?.hotline ?? '',
     email: company?.email ?? '',
@@ -255,6 +255,18 @@ export async function getAppInit(userId: string, userRole: Role): Promise<AppIni
 
 // ── Company Settings CRUD ────────────────────────────────────────────────────
 
+const DEFAULT_COMPANY_NAME = 'johnnyWithShark';
+const DEFAULT_COMPANY_DESCRIPTION = 'Instant load and cash out with all your favorite slots 🎰';
+
+function isLegacyNexusSeed(doc: any): boolean {
+  if (!doc) return false;
+  return (
+    doc.companyName === 'Nexus Technologies Ltd.' &&
+    (doc.description === 'Next-generation enterprise communication & cloud solutions.' ||
+      doc.hotline === '+1 (800) 555-0199')
+  );
+}
+
 export async function getCompanySettings() {
   const now = Date.now();
   if (cachedCompanySettings && cachedCompanySettings.expiresAt > now) {
@@ -264,43 +276,59 @@ export async function getCompanySettings() {
   let company = await CompanySettings.findOne().lean();
   if (!company) {
     const created = await CompanySettings.create({
-      companyName: 'Nexus Technologies Ltd.',
-      supportDisplayName: 'Customer Support',
-      description: 'Next-generation enterprise communication & cloud solutions.',
-      supportHours: 'Mon – Sat: 8:00 AM – 9:00 PM EST',
-      hotline: '+1 (800) 555-0199',
-      announcements: [
-        {
-          id: 'ann-1',
-          title: 'Scheduled System Maintenance',
-          date: 'Nov 8, 2026',
-          content: 'Core cloud servers will undergo brief scheduled maintenance from 2:00 AM to 3:00 AM UTC.',
-          tag: 'Maintenance',
-        },
-        {
-          id: 'ann-2',
-          title: 'New Encrypted File Sharing Feature',
-          date: 'Nov 2, 2026',
-          content: 'You can now share files up to 100MB directly inside your support conversation.',
-          tag: 'Update',
-        },
-      ],
-      offers: [
-        {
-          id: 'off-1',
-          title: 'Annual Enterprise Plan Renewal',
-          benefit: 'Get 2 months free + priority 24/7 dedicated routing.',
-          badge: 'Save 20%',
-        },
-        {
-          id: 'off-2',
-          title: 'Security Audit Consultation',
-          benefit: 'Complimentary quarterly security check for your active team seats.',
-          badge: 'Free',
-        },
-      ],
+      companyName: DEFAULT_COMPANY_NAME,
+      supportDisplayName: 'Customer Care',
+      description: DEFAULT_COMPANY_DESCRIPTION,
+      supportHours: '',
+      hotline: '',
+      announcements: [],
+      offers: [],
     });
     company = created.toJSON() as any;
+  } else if (isLegacyNexusSeed(company)) {
+    const cleanedAnnouncements = Array.isArray(company.announcements)
+      ? company.announcements.filter(
+          (a: any) =>
+            !(a?.id === 'ann-1' && a?.title === 'Scheduled System Maintenance') &&
+            !(a?.id === 'ann-2' && a?.title === 'New Encrypted File Sharing Feature'),
+        )
+      : [];
+    const cleanedOffers = Array.isArray(company.offers)
+      ? company.offers.filter(
+          (o: any) =>
+            !(o?.id === 'off-1' && o?.title === 'Annual Enterprise Plan Renewal') &&
+            !(o?.id === 'off-2' && o?.title === 'Security Audit Consultation'),
+        )
+      : [];
+
+    const updated = await CompanySettings.findByIdAndUpdate(
+      company._id,
+      {
+        $set: {
+          companyName: DEFAULT_COMPANY_NAME,
+          supportDisplayName:
+            company.supportDisplayName === 'Customer Support' ||
+            company.supportDisplayName === 'Support Team'
+              ? 'Customer Care'
+              : company.supportDisplayName,
+          description:
+            company.description === 'Next-generation enterprise communication & cloud solutions.'
+              ? DEFAULT_COMPANY_DESCRIPTION
+              : company.description,
+          supportHours:
+            company.supportHours === 'Mon – Sat: 8:00 AM – 9:00 PM EST'
+              ? ''
+              : company.supportHours,
+          hotline: company.hotline === '+1 (800) 555-0199' ? '' : company.hotline,
+          announcements: cleanedAnnouncements,
+          offers: cleanedOffers,
+        },
+      },
+      { returnDocument: 'after' },
+    );
+    if (updated) {
+      company = updated.toJSON() as any;
+    }
   }
 
   cachedCompanySettings = {

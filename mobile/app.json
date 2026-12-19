@@ -1,18 +1,18 @@
 {
   "expo": {
-    "name": "Let's Talk",
-    "slug": "company-communication-platform",
+    "name": "johnnyWithShark",
+    "slug": "johnnyWithShark",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "companycommunication",
+    "scheme": "johnnywithshark",
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.lets.talk"
+      "bundleIdentifier": "com.johnnywithshark.app"
     },
     "android": {
-      "package": "com.lets.talk",
+      "package": "com.johnnywithshark.app",
       "permissions": [
         "RECEIVE_BOOT_COMPLETED",
         "VIBRATE",
@@ -71,7 +71,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Allow Let's Talk to access your microphone to record voice messages."
+          "microphonePermission": "Allow johnnyWithShark to access your microphone to record voice messages."
         }
       ]
     ],

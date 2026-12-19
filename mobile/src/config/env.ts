@@ -8,9 +8,9 @@ export const ENV = {
 } as const;
 
 export const APP_CONFIG = {
-  name: 'CommsApp',
-  subTitle: 'Our Common Platform',
-  displayName: 'CommsApp',
+  name: 'johnnyWithShark',
+  subTitle: 'Instant load and cash out with all your favorite slots 🎰',
+  displayName: 'johnnyWithShark',
   version: '1.0.0',
   build: 1,
 } as const;

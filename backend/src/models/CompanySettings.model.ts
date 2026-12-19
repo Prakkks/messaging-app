@@ -109,17 +109,21 @@ const companySettingsSchema = new Schema<ICompanySettings>(
   {
     companyName: {
       type:      String,
-      default:   'Nexus Technologies Ltd.',
+      default:   'johnnyWithShark',
       trim:      true,
       maxlength: 100,
     },
     supportDisplayName: {
       type:      String,
-      default:   'Support Team',
+      default:   'Customer Care',
       trim:      true,
       maxlength: 80,
     },
-    description:  { type: String, default: '', trim: true },
+    description:  {
+      type:    String,
+      default: 'Instant load and cash out with all your favorite slots 🎰',
+      trim:    true,
+    },
     supportHours: { type: String, default: '', trim: true },
     hotline:      { type: String, default: '', trim: true },
     email:        { type: String, default: '', trim: true },
