@@ -88,32 +88,31 @@ export function CustomerHomeView() {
   const tickerItems = useMemo(() => {
     const items: Array<{ id: string; title: string; tag: string }> = [];
 
-    // Service summary
-    if (companyInfo.description) {
-      items.push({ id: 'srv-desc', title: companyInfo.description, tag: 'Service' });
-    }
-
     // Announcements
     if (Array.isArray(companyInfo.announcements)) {
       companyInfo.announcements.forEach((a) => {
-        if (a.title) items.push({ id: a.id, title: a.title, tag: a.tag || 'Notice' });
+        const title = typeof a?.title === 'string' ? a.title.trim() : '';
+        if (title) items.push({ id: a.id, title, tag: a.tag || 'Notice' });
       });
     }
 
-    // Offers
+    // Offers & Services
     if (Array.isArray(companyInfo.offers)) {
       companyInfo.offers.forEach((o) => {
-        if (o.title) items.push({ id: o.id, title: `${o.title}: ${o.benefit}`, tag: o.badge || 'Offer' });
+        const title = typeof o?.title === 'string' ? o.title.trim() : '';
+        const benefit = typeof o?.benefit === 'string' ? o.benefit.trim() : '';
+        if (title) {
+          items.push({
+            id: o.id,
+            title: benefit ? `${title}: ${benefit}` : title,
+            tag: o.badge || 'Offer',
+          });
+        }
       });
-    }
-
-    // Hours
-    if (companyInfo.supportHours) {
-      items.push({ id: 'srv-hours', title: `Support Hours: ${companyInfo.supportHours}`, tag: 'Hours' });
     }
 
     return items;
-  }, [companyInfo.description, companyInfo.announcements, companyInfo.offers, companyInfo.supportHours]);
+  }, [companyInfo.announcements, companyInfo.offers]);
 
   // Live support conversation & real-time unread messages state
   const [activeConv, setActiveConv] = useState<ConversationItem | null>(null);

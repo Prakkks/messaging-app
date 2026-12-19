@@ -144,33 +144,32 @@ export default function LoginScreen() {
 
   const passwordRef = useRef<React.ElementRef<typeof RNTextInput> | null>(null);
 
-  // Prepare headlines for moving stripe banner on login/logout screen (services, announcements & offers)
+  // Prepare headlines for moving stripe banner on login screen (strictly announcements & offers/services)
   const tickerItems = React.useMemo(() => {
     const info = companyInfo;
     const items: Array<{ id: string; title: string; tag: string }> = [];
 
-    // 1. Service tagline
-    if (info?.description) {
-      items.push({ id: 'srv-desc', title: info.description, tag: 'Service' });
-    }
-
-    // 2. Company announcements & notices
+    // 1. Company announcements & notices
     if (Array.isArray(info?.announcements)) {
       info.announcements.forEach((a) => {
-        if (a.title) items.push({ id: a.id, title: a.title, tag: a.tag || 'Notice' });
+        const title = typeof a?.title === 'string' ? a.title.trim() : '';
+        if (title) items.push({ id: a.id, title, tag: a.tag || 'Notice' });
       });
     }
 
-    // 3. Promotional offers
+    // 2. Promotional offers & services
     if (Array.isArray(info?.offers)) {
       info.offers.forEach((o) => {
-        if (o.title) items.push({ id: o.id, title: `${o.title}: ${o.benefit}`, tag: o.badge || 'Offer' });
+        const title = typeof o?.title === 'string' ? o.title.trim() : '';
+        const benefit = typeof o?.benefit === 'string' ? o.benefit.trim() : '';
+        if (title) {
+          items.push({
+            id: o.id,
+            title: benefit ? `${title}: ${benefit}` : title,
+            tag: o.badge || 'Offer',
+          });
+        }
       });
-    }
-
-    // 4. Operating hours
-    if (info?.supportHours) {
-      items.push({ id: 'srv-hours', title: `Support Hours: ${info.supportHours}`, tag: 'Hours' });
     }
 
     return items;

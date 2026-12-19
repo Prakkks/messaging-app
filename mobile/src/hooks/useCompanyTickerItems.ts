@@ -9,28 +9,13 @@ export function useCompanyTickerItems(): StripeBannerItem[] {
     const items: StripeBannerItem[] = [];
     const appConfig = initData?.appConfig;
 
-    if (appConfig?.companyName) {
-      items.push({
-        id: 'brand-welcome',
-        title: `Welcome to ${appConfig.companyName}`,
-        tag: 'Official',
-      });
-    }
-
-    if (appConfig?.description) {
-      items.push({
-        id: 'brand-desc',
-        title: appConfig.description,
-        tag: 'Info',
-      });
-    }
-
     if (Array.isArray(appConfig?.announcements)) {
       appConfig.announcements.forEach((a: any, idx: number) => {
-        if (a?.title) {
+        const title = typeof a?.title === 'string' ? a.title.trim() : '';
+        if (title) {
           items.push({
             id: a.id || `announcement-${idx}`,
-            title: a.title,
+            title,
             tag: a.tag || 'Notice',
           });
         }
@@ -39,21 +24,15 @@ export function useCompanyTickerItems(): StripeBannerItem[] {
 
     if (Array.isArray(appConfig?.offers)) {
       appConfig.offers.forEach((o: any, idx: number) => {
-        if (o?.title) {
+        const title = typeof o?.title === 'string' ? o.title.trim() : '';
+        const benefit = typeof o?.benefit === 'string' ? o.benefit.trim() : '';
+        if (title) {
           items.push({
             id: o.id || `offer-${idx}`,
-            title: `${o.title}${o.benefit ? `: ${o.benefit}` : ''}`,
+            title: benefit ? `${title}: ${benefit}` : title,
             tag: o.badge || 'Offer',
           });
         }
-      });
-    }
-
-    if (appConfig?.supportHours) {
-      items.push({
-        id: 'brand-hours',
-        title: `Support Hours: ${appConfig.supportHours}`,
-        tag: 'Hours',
       });
     }
 
