@@ -30,8 +30,7 @@ export const AudioHelper = {
         granted: res.granted,
         canAskAgain: res.canAskAgain,
       };
-    } catch (e: any) {
-      console.warn('[AudioHelper] requestPermissionsAsync failed:', e?.message);
+    } catch {
       return { status: 'denied', granted: false, canAskAgain: false };
     }
   },
@@ -44,8 +43,7 @@ export const AudioHelper = {
         granted: res.granted,
         canAskAgain: res.canAskAgain,
       };
-    } catch (e: any) {
-      console.warn('[AudioHelper] getPermissionsAsync failed:', e?.message);
+    } catch {
       return { status: 'denied', granted: false, canAskAgain: false };
     }
   },
@@ -56,9 +54,7 @@ export const AudioHelper = {
         allowsRecording: options?.allowsRecording ?? false,
         playsInSilentMode: options?.playsInSilentMode ?? true,
       });
-    } catch (e: any) {
-      console.warn('[AudioHelper] setAudioModeAsync warning:', e?.message);
-    }
+    } catch {}
   },
 
   async createRecordingAsync(): Promise<{ recording: AudioRecorder }> {

@@ -827,8 +827,8 @@ export async function sendMessage(
     } else {
       io.to('admins').emit('conversation:updated', updatedPayload);
     }
-  } catch (err: any) {
-    console.warn('[ConversationService] Socket broadcast failed:', err?.message);
+  } catch {
+    // Non-blocking socket broadcast
   }
 
   // 2. Background push notification dispatch if recipient is offline / closed app
@@ -869,8 +869,8 @@ export async function sendMessage(
           );
         }
       }
-    } catch (err: any) {
-      console.warn('[ConversationService] Push notification check failed:', err?.message);
+    } catch {
+      // Non-blocking push check
     }
   })();
 

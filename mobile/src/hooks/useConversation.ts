@@ -109,7 +109,6 @@ export function useConversation(options?: UseConversationOptions) {
       setMessages(msgsData.messages);
       setHasMoreEarlier(msgsData.hasMoreEarlier);
     } catch (err: any) {
-      console.warn('[useConversation] Failed to initialize:', err?.message);
       // Graceful fallback for mock demo threads in development
       const isMock =
         options?.conversationId?.startsWith('conv-mock') ||
@@ -384,8 +383,8 @@ export function useConversation(options?: UseConversationOptions) {
         setMessages((prev) => [...data.messages, ...prev]);
       }
       setHasMoreEarlier(data.hasMoreEarlier);
-    } catch (err: any) {
-      console.warn('[useConversation] Failed to load earlier messages:', err?.message);
+    } catch {
+      // Ignore pagination failure
     } finally {
       setIsLoadingEarlier(false);
     }
@@ -426,8 +425,7 @@ export function useConversation(options?: UseConversationOptions) {
           if (currentMessages.some((m) => m.id === targetMessageId)) {
             return true;
           }
-        } catch (err) {
-          console.warn('[useConversation] Failed to load earlier batch:', err);
+        } catch {
           break;
         } finally {
           setIsLoadingEarlier(false);
@@ -543,8 +541,7 @@ export function useConversation(options?: UseConversationOptions) {
         if (conversation.id && !conversation.id.startsWith('conv-mock')) {
           void markConversationReadApi(conversation.id).catch(() => {});
         }
-      } catch (err: any) {
-        console.warn('[useConversation] Message send failure:', err?.message);
+      } catch {
         networkService.markDisconnected();
         // Mark optimistic message as failed (keep original content clean for manual resend)
         setMessages((prev) =>
@@ -661,8 +658,7 @@ export function useConversation(options?: UseConversationOptions) {
               : m,
           ),
         );
-      } catch (err: any) {
-        console.warn('[useConversation] Manual resend failed:', err?.message);
+      } catch {
         setMessages((prev) =>
           prev.map((m) =>
             m.id === messageId ? { ...m, isOptimistic: false, isFailed: true } : m,
@@ -835,8 +831,8 @@ export function useConversation(options?: UseConversationOptions) {
       if (updated) {
         setConversation(updated);
       }
-    } catch (err) {
-      console.warn('[useConversation] Pin API error:', err);
+    } catch {
+      // Ignore pin API failure
     }
   }, [conversation?.id, messages, currentUser?.userId]);
 
@@ -856,8 +852,8 @@ export function useConversation(options?: UseConversationOptions) {
       if (updated) {
         setConversation(updated);
       }
-    } catch (err) {
-      console.warn('[useConversation] Unpin API error:', err);
+    } catch {
+      // Ignore unpin API failure
     }
   }, [conversation?.id, conversation?.pins]);
 
@@ -884,8 +880,8 @@ export function useConversation(options?: UseConversationOptions) {
 
       try {
         await deleteMessageApi(conversation.id, messageId);
-      } catch (err) {
-        console.warn('[useConversation] Delete message API error:', err);
+      } catch {
+        // Ignore delete API failure
       }
     },
     [conversation?.id]

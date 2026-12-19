@@ -21,8 +21,6 @@ import type {
   ListCustomersQuery,
 } from './customer.schemas.js';
 
-const TAG = '\x1b[36m[CustomerService]\x1b[0m';
-
 /** Helper to generate a unique random Customer ID like CUST-A8F19B2C */
 async function generateUniqueCustomerId(): Promise<string> {
   for (let attempts = 0; attempts < 10; attempts++) {
@@ -64,15 +62,12 @@ export async function createCustomer(input: CreateCustomerInput): Promise<{
   // 1. Customer ID resolution & uniqueness validation
   let customerId = input.customerId?.trim();
   if (customerId) {
-    console.log(`${TAG} createCustomer → validating manual customerId: "${customerId}"`);
     const existingId = await User.findOne({ customerId });
     if (existingId) {
-      console.log(`${TAG} createCustomer → manual customerId "${customerId}" is already taken`);
       throw ApiError.conflict(`Customer ID "${customerId}" is already taken`);
     }
   } else {
     customerId = await generateUniqueCustomerId();
-    console.log(`${TAG} createCustomer → generated automatic customerId: "${customerId}"`);
   }
 
   // 2. Username resolution & uniqueness validation
@@ -117,8 +112,6 @@ export async function createCustomer(input: CreateCustomerInput): Promise<{
     customerId: customer._id,
     status:     ConversationStatus.OPEN,
   });
-
-  console.log(`${TAG} customer created: id=${customer._id}, customerId=${customer.customerId}, conversationId=${conversation._id}`);
 
   return {
     customer,

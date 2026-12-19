@@ -96,8 +96,7 @@ export function initSocketServer(httpServer: HttpServer): AppSocketServer {
       };
 
       next();
-    } catch (err: any) {
-      console.warn('[Socket Auth] Authentication failed:', err?.message);
+    } catch {
       next(new Error('Authentication failed: Invalid or expired token'));
     }
   });
@@ -273,7 +272,6 @@ export function initSocketServer(httpServer: HttpServer): AppSocketServer {
     });
   });
 
-  console.log('✅ Realtime WebSocket server initialized');
   return io;
 }
 

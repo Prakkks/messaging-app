@@ -441,8 +441,8 @@ export default function UniversalConversationScreen() {
           ? currentPin.messageId
           : 'all';
       await unpinMessage(pinId);
-    } catch (err: any) {
-      console.warn('[conversation] Could not unpin message:', err?.message);
+    } catch {
+      // Ignore unpin failure
     }
   };
 
@@ -819,8 +819,7 @@ export default function UniversalConversationScreen() {
         setInputText('');
         setInputHeight(40);
       }
-    } catch (err: any) {
-      console.warn('[conversation] Upload error:', err?.message);
+    } catch {
       const fallbackCaption = captionText !== undefined ? captionText.trim() : (inputText.trim() || undefined);
       recordFailedMediaUpload(
         {
@@ -888,8 +887,8 @@ export default function UniversalConversationScreen() {
           caption: '',
         });
       }
-    } catch (err: any) {
-      console.warn('[conversation] Pick image error:', err?.message);
+    } catch {
+      // Ignore image picker error
     }
   };
 
@@ -929,8 +928,8 @@ export default function UniversalConversationScreen() {
           mimeType,
         });
       }
-    } catch (err: any) {
-      console.warn('[conversation] Pick video error:', err?.message);
+    } catch {
+      // Ignore video picker error
     }
   };
 
@@ -962,8 +961,8 @@ export default function UniversalConversationScreen() {
         const cropped = result.assets[0];
         setPendingPhoto((prev) => (prev ? { ...prev, uri: cropped.uri } : null));
       }
-    } catch (err: any) {
-      console.warn('[conversation] Crop error:', err?.message);
+    } catch {
+      // Ignore crop error
     }
   };
 
@@ -1021,8 +1020,7 @@ export default function UniversalConversationScreen() {
         const elapsed = Math.floor((Date.now() - recordingStartTimeRef.current) / 1000);
         setRecordingDuration(elapsed);
       }, 500);
-    } catch (err: any) {
-      console.warn('[conversation] Start recording error:', err?.message);
+    } catch {
       Alert.alert('Recording Failed', 'Could not start audio recording.');
     }
   };
@@ -1062,8 +1060,8 @@ export default function UniversalConversationScreen() {
       if (uri) {
         await processAndUploadFile(uri, `voice-note-${Date.now()}.m4a`, 'audio/m4a', 'VOICE');
       }
-    } catch (err: any) {
-      console.warn('[conversation] Stop recording error:', err?.message);
+    } catch {
+      // Ignore stop recording error
     }
   };
 
@@ -1979,8 +1977,8 @@ export default function UniversalConversationScreen() {
                               } else {
                                 await pinMessage(msg.id);
                               }
-                            } catch (err: any) {
-                              console.warn('[conversation] Pin toggle error:', err);
+                            } catch {
+                              // Ignore pin toggle failure
                             }
                           }}
                           style={({ pressed }) => [styles.compactActionRow, pressed && { opacity: 0.7 }]}

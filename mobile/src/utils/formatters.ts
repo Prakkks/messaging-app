@@ -43,10 +43,6 @@ export function formatRoleLabel(role: UserRole): string {
 
 /**
  * Resolves a stored avatarKey into a full accessible URL for <Image source={{ uri }}>.
- * Handles:
- *  - Relative static paths: "/uploads/avatars/avatar-123.jpg" -> "http://192.168.1.67:3000/uploads/avatars/avatar-123.jpg"
- *  - Remote cloud URLs: "https://..." or "http://..."
- *  - Base64 data URIs: "data:image/..."
  */
 export function resolveAvatarUrl(avatarKey?: string | null): string | null {
   if (!avatarKey || typeof avatarKey !== 'string') return null;
@@ -56,13 +52,12 @@ export function resolveAvatarUrl(avatarKey?: string | null): string | null {
   const origin = API_CONFIG.baseUrl.replace(/\/api\/v1\/?$/, '');
 
   if (clean.startsWith('http://') || clean.startsWith('https://') || clean.startsWith('data:')) {
-    if (__DEV__ && clean.includes('/uploads/')) {
-      return clean.replace(/^http:\/\/[^/]+/, origin);
+    if (clean.includes('/uploads/')) {
+      return clean.replace(/^https?:\/\/[^/]+/, origin);
     }
     return clean;
   }
 
-  // Strip trailing /api/v1 from baseUrl to get the backend host origin
   const path = clean.startsWith('/') ? clean : `/${clean}`;
   return `${origin}${path}`;
 }
@@ -85,8 +80,8 @@ export function resolveMediaUrl(url?: string | null): string | null {
     clean.startsWith('ph://') ||
     clean.startsWith('data:')
   ) {
-    if (__DEV__ && clean.startsWith('http://') && clean.includes('/uploads/')) {
-      return clean.replace(/^http:\/\/[^/]+/, origin);
+    if ((clean.startsWith('http://') || clean.startsWith('https://')) && clean.includes('/uploads/')) {
+      return clean.replace(/^https?:\/\/[^/]+/, origin);
     }
     return clean;
   }

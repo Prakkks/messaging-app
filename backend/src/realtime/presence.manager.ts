@@ -65,9 +65,7 @@ export class PresenceManager {
 
     if (isNewOnline) {
       // Async update in Mongo without blocking socket handshake
-      void User.findByIdAndUpdate(userId, { lastActiveAt: new Date() }).catch((err) => {
-        console.warn(`[PresenceManager] Failed to update lastActiveAt for ${userId}:`, err?.message);
-      });
+      void User.findByIdAndUpdate(userId, { lastActiveAt: new Date() }).catch(() => {});
     }
 
     return isNewOnline;
@@ -108,9 +106,7 @@ export class PresenceManager {
         const lastActiveAt = new Date().toISOString();
 
         // Update Mongo user document
-        void User.findByIdAndUpdate(userId, { lastActiveAt: new Date() }).catch((err) => {
-          console.warn(`[PresenceManager] Failed to persist offline time for ${userId}:`, err?.message);
-        });
+        void User.findByIdAndUpdate(userId, { lastActiveAt: new Date() }).catch(() => {});
 
         onOffline({ userId, lastActiveAt }, userRole);
       }

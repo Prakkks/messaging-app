@@ -10,8 +10,6 @@ import type {
   ListAdminsQuery,
 } from './admin.schemas.js';
 
-const TAG = '\x1b[35m[AdminService]\x1b[0m';
-
 // ── Service Methods ────────────────────────────────────────────────────────
 
 export async function createAdmin(
@@ -57,7 +55,6 @@ export async function createAdmin(
     avatarKey:     input.avatarKey,
   });
 
-  console.log(`${TAG} admin created: id=${admin._id}, username=${admin.username}`);
   return admin;
 }
 

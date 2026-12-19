@@ -94,9 +94,7 @@ export function SuperAdminOverviewView() {
       setTotalThreads(total);
       setHasMore(targetPage * INBOX_PAGE_SIZE < total && incoming.length === INBOX_PAGE_SIZE);
       if (statsRes) setStats(statsRes);
-    } catch (err: any) {
-      console.warn('[SuperAdminOverviewView] Failed to load data:', err?.message);
-    }
+    } catch {}
   }, []);
 
   const handleLoadMore = useCallback(async () => {

@@ -5,13 +5,11 @@ import {
   StyleSheet,
   KeyboardAvoidingView,
   Keyboard,
-  Platform,
   ScrollView,
   Pressable,
   ActivityIndicator,
   TextInput as RNTextInput,
   Linking,
-  Modal,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -26,16 +24,12 @@ import {
   saveRememberedCredentials,
   getRememberedCredentials,
   clearRememberedCredentials,
-  getCustomServerUrl,
-  setStoredCustomServerUrl,
 } from '../../src/services/token.service';
 import { loginFormSchema, zodFieldErrors } from '../../src/validation/auth.schemas';
 import { ROLE_DEFAULT_ROUTES } from '../../src/constants/routes';
 import { fetchPublicInfoApi, type CompanyInfoData } from '../../src/api/company.api';
 import { MovingStripeBanner } from '../../src/components/common/index';
 import { APP_CONFIG } from '../../src/config';
-import { getCurrentServerHost, DEFAULT_PUBLIC_TUNNEL_URL } from '../../src/config/env';
-import { applyCustomBaseUrl } from '../../src/api/client';
 import { playCasinoChipSfx } from '../../src/utils/casinoSfx';
 
 
@@ -115,22 +109,15 @@ function InputField({
 
 // ── Server Error Banner ────────────────────────────────────────────────────
 
-function ServerErrorBanner({ message, onChangeServer }: { message: string; onChangeServer?: () => void }) {
+function ServerErrorBanner({ message }: { message: string }) {
   const { colors, typography } = useTheme();
   return (
     <View style={[styles.serverErrorBox, { backgroundColor: colors.status.errorSubtle, borderColor: `${colors.status.error}55` }]}>
       <Ionicons name="warning-outline" size={18} color={colors.status.error} />
-      <View style={{ flex: 1, gap: 4 }}>
+      <View style={{ flex: 1 }}>
         <Text style={[styles.serverErrorText, { fontFamily: typography.fontFamily.medium, color: colors.status.error }]}>
           {message}
         </Text>
-        {onChangeServer && (
-          <Pressable onPress={onChangeServer} style={{ alignSelf: 'flex-start', marginTop: 2 }}>
-            <Text style={{ fontSize: 12, color: colors.primary.default, textDecorationLine: 'underline', fontFamily: typography.fontFamily.medium }}>
-              Can't reach server? Change Server URL ⚙️
-            </Text>
-          </Pressable>
-        )}
       </View>
     </View>
   );
@@ -154,47 +141,6 @@ export default function LoginScreen() {
   const [submitted, setSubmitted]         = useState(false);
   const [isSubmitting, setIsSubmitting]   = useState(false);
   const [companyInfo, setCompanyInfo]     = useState<CompanyInfoData | null>(null);
-
-  // Dynamic server host state
-  const [showServerModal, setShowServerModal] = useState(false);
-  const [serverUrlInput, setServerUrlInput]   = useState('');
-  const [activeServerUrl, setActiveServerUrl] = useState(getCurrentServerHost());
-
-  React.useEffect(() => {
-    getCustomServerUrl().then((saved) => {
-      if (saved) {
-        setActiveServerUrl(saved);
-        setServerUrlInput(saved);
-      } else {
-        const current = getCurrentServerHost();
-        setActiveServerUrl(current);
-        setServerUrlInput(current);
-      }
-    });
-  }, []);
-
-  const handleSaveServerUrl = async (targetUrl?: string) => {
-    let clean = (targetUrl !== undefined ? targetUrl : serverUrlInput).trim().replace(/\/+$/, '');
-    if (!clean) {
-      clean = DEFAULT_PUBLIC_TUNNEL_URL;
-    }
-    if (!clean.startsWith('http://') && !clean.startsWith('https://')) {
-      clean = `https://${clean}`;
-    }
-    applyCustomBaseUrl(clean);
-    await setStoredCustomServerUrl(clean);
-    setActiveServerUrl(clean);
-    setServerUrlInput(clean);
-    setShowServerModal(false);
-    setServerError(null);
-
-    // Re-check public company info to verify new endpoint immediately
-    fetchPublicInfoApi().then((data) => {
-      if (data) {
-        setCompanyInfo((prev) => ({ ...prev, ...data }));
-      }
-    }).catch(() => {});
-  };
 
   const passwordRef = useRef<React.ElementRef<typeof RNTextInput> | null>(null);
 
@@ -261,9 +207,7 @@ export default function LoginScreen() {
           setPassword(saved.password);
           setRememberMe(true);
         }
-      } catch (err) {
-        console.warn('[Login] Failed to load remembered credentials:', err);
-      }
+      } catch {}
     })();
     return () => {
       isMounted = false;
@@ -428,10 +372,7 @@ export default function LoginScreen() {
               </Text>
 
               {serverError && (
-                <ServerErrorBanner
-                  message={serverError}
-                  onChangeServer={() => setShowServerModal(true)}
-                />
+                <ServerErrorBanner message={serverError} />
               )}
 
               <View style={{ gap: spacing[3], marginTop: spacing[5] }}>
@@ -779,165 +720,10 @@ export default function LoginScreen() {
                 </View>
               )}
 
-            {/* Dynamic Server URL Indicator & Config */}
-            <Pressable
-              onPress={() => setShowServerModal(true)}
-              style={({ pressed }) => [
-                styles.serverConfigRow,
-                { opacity: pressed ? 0.6 : 1 },
-              ]}
-              accessibilityLabel="Change Server URL"
-            >
-              <Ionicons name="cloud-outline" size={13} color={casino.textMuted} />
-              <Text
-                style={[
-                  styles.serverConfigText,
-                  { color: casino.textMuted, fontFamily: typography.fontFamily.regular },
-                ]}
-                numberOfLines={1}
-              >
-                Server: {activeServerUrl.replace(/^https?:\/\//, '')}
-              </Text>
-              <Ionicons name="pencil" size={11} color={casino.goldPrimary} />
-            </Pressable>
-
             <View style={styles.bottomSpacer} />
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
-
-      {/* Server URL Configuration Modal */}
-      <Modal
-        visible={showServerModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowServerModal(false)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.modalBackdrop}
-        >
-          <View
-            style={[
-              styles.modalCard,
-              {
-                backgroundColor: isDark ? colors.background.card : colors.background.primary,
-                borderColor: colors.border.default,
-              },
-            ]}
-          >
-            <View style={styles.modalHeader}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <Ionicons name="server" size={20} color={colors.primary.default} />
-                <Text
-                  style={{
-                    fontSize: 17,
-                    color: colors.text.primary,
-                    fontFamily: typography.fontFamily.bold,
-                  }}
-                >
-                  Backend Server URL
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => setShowServerModal(false)}
-                hitSlop={8}
-              >
-                <Ionicons name="close" size={22} color={colors.text.muted} />
-              </Pressable>
-            </View>
-
-            <Text
-              style={{
-                fontSize: 13,
-                color: colors.text.secondary,
-                marginBottom: 16,
-                lineHeight: 18,
-                fontFamily: typography.fontFamily.regular,
-              }}
-            >
-              Enter your public tunnel or cloud backend URL so devices in different places can connect.
-            </Text>
-
-            <View
-              style={[
-                styles.inputWrap,
-                {
-                  backgroundColor: colors.input.background,
-                  borderColor: colors.border.default,
-                  borderWidth: 1,
-                  marginBottom: 14,
-                },
-              ]}
-            >
-              <Ionicons
-                name="link-outline"
-                size={18}
-                color={colors.text.muted}
-                style={{ marginRight: 8 }}
-              />
-              <RNTextInput
-                style={[
-                  styles.input,
-                  {
-                    color: colors.text.primary,
-                    fontSize: 14,
-                    fontFamily: typography.fontFamily.regular,
-                  },
-                ]}
-                value={serverUrlInput}
-                onChangeText={setServerUrlInput}
-                placeholder="https://..."
-                placeholderTextColor={colors.input.placeholder}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-            </View>
-
-            <View style={{ gap: 10, marginTop: 4 }}>
-              <Pressable
-                onPress={() => handleSaveServerUrl()}
-                style={({ pressed }) => [
-                  styles.modalSaveBtn,
-                  { backgroundColor: colors.primary.default, opacity: pressed ? 0.8 : 1 },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: '#ffffff',
-                    fontSize: 15,
-                    fontFamily: typography.fontFamily.semiBold,
-                  }}
-                >
-                  Save & Connect
-                </Text>
-              </Pressable>
-
-              <Pressable
-                onPress={() => handleSaveServerUrl(DEFAULT_PUBLIC_TUNNEL_URL)}
-                style={({ pressed }) => [
-                  styles.modalResetBtn,
-                  {
-                    borderColor: colors.border.default,
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : colors.background.secondary,
-                    opacity: pressed ? 0.8 : 1,
-                  },
-                ]}
-              >
-                <Text
-                  style={{
-                    color: colors.primary.default,
-                    fontSize: 12,
-                    fontFamily: typography.fontFamily.medium,
-                  }}
-                >
-                  Reset to Current Tunnel (salty-planets-thank.loca.lt)
-                </Text>
-              </Pressable>
-            </View>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
     </View>
   );
 }
@@ -981,12 +767,5 @@ const styles = StyleSheet.create({
   hotlineText:    { letterSpacing: 0.3 },
   socialRow:      { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 10 },
   socialBtn:      { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  serverConfigRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 18, paddingVertical: 6, paddingHorizontal: 12, alignSelf: 'center', borderRadius: 999 },
-  serverConfigText:{ fontSize: 12, letterSpacing: 0.2 },
-  modalBackdrop:  { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  modalCard:      { width: '100%', maxWidth: 420, borderRadius: 20, borderWidth: 1, padding: 24, elevation: 8 },
-  modalHeader:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  modalSaveBtn:   { height: 48, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  modalResetBtn:  { height: 42, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   bottomSpacer:   { height: 16 },
 });

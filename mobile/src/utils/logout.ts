@@ -31,9 +31,7 @@ export function confirmTwoStepLogout(onConfirmLogout: () => Promise<void> | void
                 onPress: async () => {
                   try {
                     await onConfirmLogout();
-                  } catch (err) {
-                    console.warn('[Logout] Error during sign-out:', err);
-                  }
+                  } catch {}
                 },
               },
             ],

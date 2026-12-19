@@ -76,9 +76,7 @@ export function AdminInboxView() {
     try {
       const data = await fetchConversationStatsApi();
       setStats(data);
-    } catch (err: any) {
-      console.warn('[AdminInboxView] Failed to fetch stats:', err?.message);
-    }
+    } catch {}
   }, []);
 
   const loadConversations = useCallback(async (targetPage = 1, append = false) => {
@@ -95,9 +93,7 @@ export function AdminInboxView() {
       const total = typeof data.total === 'number' ? data.total : incoming.length;
       setTotalThreads(total);
       setHasMore(targetPage * INBOX_PAGE_SIZE < total && incoming.length === INBOX_PAGE_SIZE);
-    } catch (err: any) {
-      console.warn('[AdminInboxView] Failed to fetch live conversations:', err?.message);
-    }
+    } catch {}
   }, []);
 
   const handleLoadMore = useCallback(async () => {

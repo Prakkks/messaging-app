@@ -208,8 +208,7 @@ class SocketService {
         this.setupListeners();
         this.socket.connect();
         return this.socket;
-      } catch (err: any) {
-        console.warn('[SocketService] Connect error:', err?.message);
+      } catch {
         return null;
       } finally {
         this.connectPromise = null;
@@ -281,9 +280,7 @@ class SocketService {
             channelId: 'messages',
           });
         }
-      } catch (err: any) {
-        console.warn('[SocketService] message:new notification trigger error:', err?.message);
-      }
+      } catch {}
     });
 
     // ── Real-time Inbound Company Broadcast Notification ───────────────────
@@ -310,7 +307,6 @@ class SocketService {
     });
 
     this.socket.on('connect_error', async (err) => {
-      console.warn('[SocketService] Connection error:', err.message);
       this.stopHeartbeat();
       this.notifyConnectionChange(false);
 
@@ -321,16 +317,13 @@ class SocketService {
 
       if (isAuthError) {
         try {
-          console.info('[SocketService] Access token expired or invalid; re-requesting access token via refresh token...');
           const { refreshSessionTokens } = require('../api/client');
           const newToken = await refreshSessionTokens();
           if (newToken && this.socket) {
-            console.info('[SocketService] Access token refreshed; reconnecting socket with new token.');
             this.socket.auth = { token: newToken };
             this.socket.connect();
           }
-        } catch (refreshErr: any) {
-          console.warn('[SocketService] Refresh token is also expired or invalid; terminating session.');
+        } catch {
           const { terminateSession } = require('../api/client');
           await terminateSession();
         }

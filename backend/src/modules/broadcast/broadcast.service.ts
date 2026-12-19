@@ -389,8 +389,7 @@ export async function sendBroadcastMessage(
             sentAt: new Date(),
           });
         })
-        .catch(async (err) => {
-          console.error('[Broadcast] Background dispatch failed:', err?.message);
+        .catch(async () => {
           await Broadcast.findByIdAndUpdate(broadcastDoc._id, {
             status: BroadcastStatus.FAILED,
           }).catch(() => {});
@@ -716,9 +715,7 @@ export async function dispatchBroadcastToRecipients(
 
         if (notifDocs.length > 0) {
           // Persist notifications in bulk (equivalent to Notification.create per recipient)
-          await Notification.insertMany(notifDocs, { ordered: false }).catch((notifErr: any) => {
-            console.warn('[Broadcast] Bulk notification insert warning:', notifErr?.message);
-          });
+          await Notification.insertMany(notifDocs, { ordered: false }).catch(() => {});
         }
 
         if (io) {
@@ -764,8 +761,8 @@ export async function dispatchBroadcastToRecipients(
       }
 
       deliveredCount += chunkUsers.length;
-    } catch (chunkErr: any) {
-      console.warn(`[Broadcast] Failed batch at offset ${offset}:`, chunkErr?.message);
+    } catch {
+      // Ignore single batch error and continue remaining chunks
     }
 
     // Yield event loop between chunks if more chunks remain
@@ -787,8 +784,8 @@ export async function dispatchBroadcastToRecipients(
         deliveredCount,
       });
     }
-  } catch (err: any) {
-    console.warn('[Broadcast] broadcast:sent socket emit failed:', err?.message);
+  } catch {
+    // Non-blocking socket emit
   }
 
   return deliveredCount;
@@ -882,9 +879,7 @@ export async function dispatchDueScheduledBroadcasts() {
       await Broadcast.findByIdAndUpdate(bc._id, {
         $set: { status: BroadcastStatus.SENT, sentAt: new Date() },
       });
-      console.log(`[ScheduledBroadcast] Dispatched scheduled broadcast "${bc.title}" to ${recipientIds.length} recipients`);
-    } catch (e: any) {
-      console.error(`[ScheduledBroadcast] Failed to dispatch broadcast ${bc._id}:`, e?.message);
+    } catch {
       await Broadcast.findByIdAndUpdate(bc._id, {
         $set: { status: BroadcastStatus.FAILED },
       }).catch(() => {});

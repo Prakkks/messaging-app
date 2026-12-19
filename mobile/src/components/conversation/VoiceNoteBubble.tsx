@@ -51,9 +51,7 @@ export function VoiceNoteBubble({ url, isMe, onLongPress }: VoiceNoteBubbleProps
         }
         player.play();
       }
-    } catch (err: any) {
-      console.warn('[VoiceNoteBubble] Playback error:', err?.message);
-    }
+    } catch {}
   };
 
   const handleSeekTo = (pct: number) => {
@@ -61,9 +59,7 @@ export function VoiceNoteBubble({ url, isMe, onLongPress }: VoiceNoteBubbleProps
       if (!player || duration <= 0) return;
       const targetSec = (pct / 100) * duration;
       player.seekTo(targetSec);
-    } catch (err: any) {
-      console.warn('[VoiceNoteBubble] Seek error:', err?.message);
-    }
+    } catch {}
   };
 
   const formatTime = (secs: number) => {

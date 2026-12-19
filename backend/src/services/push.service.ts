@@ -106,11 +106,10 @@ export async function sendPushNotifications(
       });
 
       if (!response.ok) {
-        const errorText = await response.text();
-        console.warn('[PushService] Expo Push API responded with status', response.status, errorText);
+        await response.text().catch(() => {});
       }
-    } catch (err: any) {
-      console.warn('[PushService] Failed to send push notification chunk:', err?.message);
+    } catch {
+      // Non-blocking push chunk failure
     }
   }
 }
@@ -134,7 +133,7 @@ export async function notifyUserDevices(
     if (messages.length > 0) {
       void sendPushNotifications(messages);
     }
-  } catch (err: any) {
-    console.warn(`[PushService] Failed to notify devices for user ${userId}:`, err?.message);
+  } catch {
+    // Non-blocking push dispatch failure
   }
 }

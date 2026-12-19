@@ -33,9 +33,7 @@ function safeSetNotificationHandler(): void {
         shouldShowList: true,
       }),
     });
-  } catch (err) {
-    console.warn('[DeviceNotificationService] setNotificationHandler non-fatal warning:', err);
-  }
+  } catch {}
 }
 
 // ── Active Conversation State ──────────────────────────────────────────────
@@ -128,9 +126,7 @@ export class DeviceNotificationService {
           },
         );
       }
-    } catch (err: any) {
-      console.warn('[DeviceNotificationService] Init error:', err?.message);
-    }
+    } catch {}
   }
 
   /**
@@ -158,8 +154,7 @@ export class DeviceNotificationService {
       }
 
       return finalStatus === 'granted';
-    } catch (err: any) {
-      console.warn('[DeviceNotificationService] Permission request failed:', err?.message);
+    } catch {
       return false;
     }
   }
@@ -177,10 +172,7 @@ export class DeviceNotificationService {
       }
       const tokenResult = await Notifications.getExpoPushTokenAsync({
         projectId: 'd2d3d36b-5c63-4647-95af-25a77700b75a',
-      }).catch((err) => {
-        console.warn('[DeviceNotificationService] Push token acquisition skipped:', err?.message);
-        return null;
-      });
+      }).catch(() => null);
       if (tokenResult?.data) {
         const deviceId = await getOrCreateDeviceId();
         await registerPushTokenApi({
@@ -189,9 +181,7 @@ export class DeviceNotificationService {
           platform: Platform.OS === 'ios' ? 'IOS' : 'ANDROID',
         });
       }
-    } catch (err: any) {
-      console.warn('[DeviceNotificationService] Push token registration skipped non-fatally:', err?.message);
-    }
+    } catch {}
   } 
 
   /**
@@ -218,8 +208,7 @@ export class DeviceNotificationService {
         },
         trigger: Platform.OS === 'android' ? { channelId } : null,
       });
-    } catch (err: any) {
-      console.warn('[DeviceNotificationService] Failed to schedule notification:', err?.message);
+    } catch {
       return null;
     }
   }

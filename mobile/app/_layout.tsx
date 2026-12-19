@@ -73,12 +73,6 @@ export default function RootLayout() {
   const restoreSession = useAuthStore((s) => s.restoreSession);
 
   useEffect(() => {
-    if (error) {
-      console.warn('[RootLayout] Font load warning:', error);
-    }
-  }, [error]);
-
-  useEffect(() => {
     if (loaded || error) {
       restoreSession()
         .catch(() => {})

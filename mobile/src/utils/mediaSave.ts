@@ -46,9 +46,7 @@ export async function savePhotoToDevice(
       try {
         FileSystem = require('expo-file-system');
         MediaLibrary = require('expo-media-library');
-      } catch (e) {
-        console.warn('[mediaSave] Native modules not available:', e);
-      }
+      } catch {}
     }
 
     if (!FileSystem || !MediaLibrary) {
@@ -86,7 +84,6 @@ export async function savePhotoToDevice(
       message: 'Photo successfully saved to your device gallery!',
     };
   } catch (err: any) {
-    console.warn('[mediaSave] Error saving photo:', err?.message);
     return {
       success: false,
       message: err?.message || 'Failed to save photo to device.',

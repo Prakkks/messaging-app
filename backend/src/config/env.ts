@@ -23,7 +23,7 @@ const envSchema = z.object({
   // ── JWT ───────────────────────────────────────────────────────────────────
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_REFRESH_SECRET: z.string().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
-  JWT_ACCESS_EXPIRES_IN:  z.string().default('15m'),
+  JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
 
   // ── Object Storage ────────────────────────────────────────────────────────
@@ -37,22 +37,18 @@ const envSchema = z.object({
   STORAGE_ENDPOINT: z.preprocess(
     (val) => (typeof val === 'string' && val.trim() === '' ? undefined : val),
     z.string().url().optional(),
-  ), // R2 / MinIO endpoint
-  STORAGE_PRESIGNED_URL_EXPIRES: z.coerce.number().int().positive().default(900), // 15 min
+  ),
+  STORAGE_PRESIGNED_URL_EXPIRES: z.coerce.number().int().positive().default(900),
 
   // ── Cleanup / Scheduler ───────────────────────────────────────────────────
-  CLEANUP_CRON: z.string().default('0 2 * * *'), // daily at 02:00 UTC
+  CLEANUP_CRON: z.string().default('0 2 * * *'),
 });
 
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('❌ Invalid environment variables:');
-  console.error(parsed.error.flatten().fieldErrors);
   process.exit(1);
 }
-
-console.log('✅ Environment variables validated');
 
 export const env = parsed.data;
 export type Env = typeof env;

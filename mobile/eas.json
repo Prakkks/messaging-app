@@ -6,12 +6,15 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.johnwithsharksecret.com"
+      }
     },
     "preview": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://salty-planets-thank.loca.lt"
+        "EXPO_PUBLIC_API_URL": "https://api.johnwithsharksecret.com"
       },
       "android": {
         "buildType": "apk"
@@ -20,7 +23,7 @@
     "preview-debug": {
       "distribution": "internal",
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://salty-planets-thank.loca.lt"
+        "EXPO_PUBLIC_API_URL": "https://api.johnwithsharksecret.com"
       },
       "android": {
         "buildType": "apk",
@@ -28,6 +31,9 @@
       }
     },
     "production": {
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://api.johnwithsharksecret.com"
+      },
       "android": {
         "buildType": "app-bundle"
       }
@@ -37,4 +43,3 @@
     "production": {}
   }
 }
-
