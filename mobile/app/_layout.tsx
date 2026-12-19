@@ -8,7 +8,7 @@ import {
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import React, { useEffect } from 'react';
-import { View, Text, Pressable, Platform } from 'react-native';
+import { View, Text, Pressable, Platform, Image, StyleSheet } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ThemeProvider, useTheme } from '../src/theme/index';
@@ -90,7 +90,17 @@ export default function RootLayout() {
     return () => clearTimeout(fallbackTimer);
   }, []);
 
-  if (!loaded && !error) return null;
+  if (!loaded && !error) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#000000' }}>
+        <Image
+          source={require('../assets/images/splash.png')}
+          style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
+          resizeMode="cover"
+        />
+      </View>
+    );
+  }
 
   return (
     <SafeAreaProvider style={{ flex: 1 }}>

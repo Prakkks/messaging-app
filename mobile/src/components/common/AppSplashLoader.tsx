@@ -5,7 +5,7 @@ import {
   StyleSheet,
   Animated,
   Easing,
-  Platform,
+  Image,
   Pressable,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -166,33 +166,16 @@ export function AppSplashLoader({ customMessage, onRetry }: AppSplashLoaderProps
     }
   };
 
-  // Background styling: deeply immersive dark background or pristine crisp light background
-  const backgroundColor = isDark ? primitiveColors.brand.darkBg : primitiveColors.slate[50];
-
   return (
-    <View style={[styles.root, { backgroundColor }]}>
-      <StatusBar style={isDark ? 'light' : 'dark'} />
+    <View style={[styles.root, { backgroundColor: '#000000' }]}>
+      <StatusBar style="light" />
 
-      {/* Ambient background glow for visual depth */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          styles.glowAura,
-          {
-            opacity: glowOpacity,
-            transform: [{ scale: pulseScale }],
-          },
-        ]}
-      >
-        <LinearGradient
-          colors={
-            isDark
-              ? ['rgba(37, 99, 235, 0.28)', 'rgba(79, 70, 229, 0.15)', 'rgba(0, 0, 0, 0)']
-              : ['rgba(59, 130, 246, 0.18)', 'rgba(99, 102, 241, 0.08)', 'rgba(0, 0, 0, 0)']
-          }
-          style={StyleSheet.absoluteFill}
-        />
-      </Animated.View>
+      {/* Full-bleed branded splash artwork */}
+      <Image
+        source={require('../../../assets/images/splash.png')}
+        style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
+        resizeMode="cover"
+      />
 
       <Animated.View
         style={[
@@ -200,65 +183,20 @@ export function AppSplashLoader({ customMessage, onRetry }: AppSplashLoaderProps
           {
             opacity: entranceAnim,
             paddingTop: insets.top + 32,
-            paddingBottom: insets.bottom + 24,
+            paddingBottom: insets.bottom + 28,
           },
         ]}
       >
-        {/* Top spacer */}
         <View style={styles.flexSpacer} />
 
-        {/* Center: Branded Emblem & Titles */}
-        <View style={styles.centerBlock}>
-          {/* Animated Logo Badge */}
-          <Animated.View style={{ transform: [{ scale: pulseScale }] }}>
-            <LinearGradient
-              colors={[primitiveColors.blue[600], primitiveColors.indigo[600]]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.logoBadge}
-            >
-              <Ionicons
-                name="chatbubbles-sharp"
-                size={40}
-                color={primitiveColors.white}
-                style={styles.logoIcon}
-              />
-            </LinearGradient>
-          </Animated.View>
-
-          {/* App Title */}
-          <Text
-            style={[
-              styles.appTitle,
-              {
-                color: colors.text.primary,
-                fontFamily: typography.fontFamily.bold,
-              },
-            ]}
-          >
-            {companyName || APP_CONFIG.name}
-          </Text>
-
-          {/* Tagline */}
-          <Text
-            style={[
-              styles.appSubtitle,
-              {
-                color: colors.text.muted,
-                fontFamily: typography.fontFamily.medium,
-              },
-            ]}
-          >
-            {companyDescription || APP_CONFIG.subTitle}
-          </Text>
-
-          {/* Wave Dots Loading Indicator */}
+        {/* Subtle bottom loading overlay matching the dark gold splash artwork */}
+        <View style={styles.bottomLoaderOverlay}>
           <View style={styles.dotsRow}>
             <Animated.View
               style={[
                 styles.dot,
                 {
-                  backgroundColor: primitiveColors.blue[500],
+                  backgroundColor: '#F59E0B',
                   opacity: dot1Anim,
                   transform: [
                     {
@@ -275,7 +213,7 @@ export function AppSplashLoader({ customMessage, onRetry }: AppSplashLoaderProps
               style={[
                 styles.dot,
                 {
-                  backgroundColor: primitiveColors.indigo[500],
+                  backgroundColor: '#FBBF24',
                   opacity: dot2Anim,
                   transform: [
                     {
@@ -292,7 +230,7 @@ export function AppSplashLoader({ customMessage, onRetry }: AppSplashLoaderProps
               style={[
                 styles.dot,
                 {
-                  backgroundColor: primitiveColors.sky[500],
+                  backgroundColor: '#FDE68A',
                   opacity: dot3Anim,
                   transform: [
                     {
@@ -307,46 +245,42 @@ export function AppSplashLoader({ customMessage, onRetry }: AppSplashLoaderProps
             />
           </View>
 
-          {/* Dynamic Status Text */}
           <Text
             style={[
               styles.statusText,
               {
-                color: colors.text.secondary,
-                fontFamily: typography.fontFamily.regular,
+                color: '#F8ECD1',
+                fontFamily: typography.fontFamily.medium,
               },
             ]}
           >
             {statusMessage}
           </Text>
 
-          {/* Retry Button if network is slow */}
           {showRetry && (
             <Pressable
               onPress={handleManualRetry}
               style={({ pressed }) => [
                 styles.retryButton,
                 {
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.1)',
+                  borderColor: 'rgba(245, 158, 11, 0.45)',
                   backgroundColor: pressed
-                    ? isDark
-                      ? 'rgba(255, 255, 255, 0.08)'
-                      : 'rgba(0, 0, 0, 0.05)'
-                    : 'transparent',
+                    ? 'rgba(245, 158, 11, 0.18)'
+                    : 'rgba(0, 0, 0, 0.55)',
                 },
               ]}
             >
               <Ionicons
                 name="refresh"
                 size={14}
-                color={primitiveColors.blue[400]}
+                color="#FBBF24"
                 style={{ marginRight: 6 }}
               />
               <Text
                 style={[
                   styles.retryText,
                   {
-                    color: primitiveColors.blue[400],
+                    color: '#FBBF24',
                     fontFamily: typography.fontFamily.medium,
                   },
                 ]}
@@ -355,44 +289,6 @@ export function AppSplashLoader({ customMessage, onRetry }: AppSplashLoaderProps
               </Text>
             </Pressable>
           )}
-        </View>
-
-        {/* Bottom spacer */}
-        <View style={styles.flexSpacer} />
-
-        {/* Footer: Security & Company Attribution */}
-        <View style={styles.footerBlock}>
-          <View style={styles.securityBadge}>
-            <Ionicons
-              name="shield-checkmark"
-              size={14}
-              color={primitiveColors.green[500]}
-              style={{ marginRight: 5 }}
-            />
-            <Text
-              style={[
-                styles.securityText,
-                {
-                  color: colors.text.muted,
-                  fontFamily: typography.fontFamily.regular,
-                },
-              ]}
-            >
-              Secure & Encrypted Communication
-            </Text>
-          </View>
-
-          <Text
-            style={[
-              styles.companyBrandText,
-              {
-                color: colors.text.muted,
-                fontFamily: typography.fontFamily.medium,
-              },
-            ]}
-          >
-            {companyName || APP_CONFIG.name}
-          </Text>
         </View>
       </Animated.View>
     </View>
@@ -457,12 +353,16 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     letterSpacing: 0.1,
   },
+  bottomLoaderOverlay: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: 8,
+  },
   dotsRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 32,
-    marginBottom: 14,
+    marginBottom: 8,
     height: 20,
   },
   dot: {

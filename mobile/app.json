@@ -1,19 +1,25 @@
 {
   "expo": {
     "name": "johnnyWithShark",
-    "slug": "johnnyWithShark",
+    "slug": "company-communication-platform",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "johnnywithshark",
     "userInterfaceStyle": "automatic",
+    "backgroundColor": "#000000",
+    "splash": {
+      "image": "./assets/images/splash.png",
+      "resizeMode": "cover",
+      "backgroundColor": "#000000"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.johnnywithshark.app",
       "icon": {
-        "light": "./assets/icon.png",
-        "dark": "./assets/ios/icon-dark.png",
-        "tinted": "./assets/ios/icon-tinted.png"
+        "light": "./assets/images/icon.png",
+        "dark": "./assets/images/ios/icon-dark.png",
+        "tinted": "./assets/images/ios/icon-tinted.png"
       }
     },
     "android": {
@@ -32,9 +38,9 @@
       ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/adaptive-icon/foreground.png",
-        "backgroundImage": "./assets/adaptive-icon/background.png",
-        "monochromeImage": "./assets/adaptive-icon/monochrome.png"
+        "foregroundImage": "./assets/images/adaptive-icon/foreground.png",
+        "backgroundImage": "./assets/images/adaptive-icon/background.png",
+        "monochromeImage": "./assets/images/adaptive-icon/monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
       "softwareKeyboardLayoutMode": "pan"
@@ -49,9 +55,9 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
-          "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "image": "./assets/images/splash.png",
+          "resizeMode": "cover",
+          "backgroundColor": "#000000"
         }
       ],
       "expo-secure-store",
