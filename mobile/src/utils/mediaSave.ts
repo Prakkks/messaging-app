@@ -65,7 +65,9 @@ export async function savePhotoToDevice(
       };
     }
 
-    const filename = `photo_${Date.now()}.jpg`;
+    const rawExt = imageUrl.split('/').pop()?.split('?')[0]?.split('.').pop()?.toLowerCase();
+    const ext = rawExt && ['jpg', 'jpeg', 'png', 'webp', 'gif', 'heic'].includes(rawExt) ? rawExt : 'jpg';
+    const filename = `photo_${Date.now()}.${ext}`;
     const targetUri = `${FileSystem.cacheDirectory || FileSystem.documentDirectory}${filename}`;
 
     const downloadResult = await FileSystem.downloadAsync(imageUrl, targetUri);

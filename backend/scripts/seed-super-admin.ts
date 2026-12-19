@@ -74,7 +74,7 @@ import { Role, AccountStatus } from '../src/models/types/enums.js';
 const seedEnv = z.object({
   MONGODB_URI: z.string().min(1),
   SUPER_ADMIN_USERNAME: z.string().min(3).max(30),
-  SUPER_ADMIN_PASSWORD: z.string().min(10),
+  SUPER_ADMIN_PASSWORD: z.string().min(4),
   SUPER_ADMIN_DISPLAY_NAME: z.string().min(2).default('Super Admin'),
 }).parse(process.env);
 

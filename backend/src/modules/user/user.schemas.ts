@@ -25,7 +25,7 @@ export const updateAvatarSchema = z.object({
 export const changeOwnPasswordSchema = z.object({
   body: z.object({
     oldPassword: z.string().min(1, 'Current password is required'),
-    newPassword: z.string().min(10, 'New password must be at least 10 characters'),
+    newPassword: z.string().min(4, 'New password must be at least 4 characters'),
   }),
 });
 

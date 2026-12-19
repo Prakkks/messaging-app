@@ -38,7 +38,7 @@ export const createCustomerFormSchema = z.object({
     ),
   password: z
     .string({ required_error: 'Initial password is required' })
-    .min(10, 'Password must be at least 10 characters')
+    .min(4, 'Password must be at least 4 characters')
     .max(100, 'Password is too long'),
   email: z
     .string()
@@ -76,7 +76,7 @@ export const createAdminFormSchema = z.object({
     .regex(/^[a-z0-9_.-]+$/, 'Username may only contain lowercase letters, numbers, dots, and dashes'),
   password: z
     .string({ required_error: 'Password is required' })
-    .min(10, 'Admin password must be at least 10 characters for operational security')
+    .min(4, 'Password must be at least 4 characters')
     .max(100, 'Password is too long'),
   email: z
     .string()
@@ -120,7 +120,7 @@ export const changePasswordFormSchema = z
       .min(1, 'Current password is required'),
     newPassword: z
       .string({ required_error: 'New password is required' })
-      .min(10, 'New password must be at least 10 characters')
+      .min(4, 'New password must be at least 4 characters')
       .max(100, 'Password is too long'),
     confirmPassword: z
       .string({ required_error: 'Please confirm your new password' })
@@ -142,7 +142,7 @@ export const resetUserPasswordFormSchema = z
   .object({
     newPassword: z
       .string({ required_error: 'New password is required' })
-      .min(10, 'Password must be at least 10 characters')
+      .min(4, 'Password must be at least 4 characters')
       .max(100, 'Password is too long'),
     confirmPassword: z
       .string({ required_error: 'Please confirm password' })

@@ -100,7 +100,7 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
         mediaTypes: ['images'],
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.6,
+        quality: 0.92,
         base64: true,
       });
 
@@ -138,7 +138,7 @@ export function UnifiedProfileView({ tabs, activeTab, basePath }: UnifiedProfile
       const result = await ImagePicker.launchCameraAsync({
         allowsEditing: true,
         aspect: [1, 1],
-        quality: 0.6,
+        quality: 0.92,
         base64: true,
       });
 

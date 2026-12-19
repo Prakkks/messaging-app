@@ -125,6 +125,12 @@ export interface ChatMessageItem {
     mimeType: string;
     mediaCategory: 'IMAGE' | 'VIDEO' | 'VOICE' | 'DOCUMENT';
     captionText?: string;
+    cropRect?: {
+      left: number;
+      top: number;
+      width: number;
+      height: number;
+    };
   };
   isDelivered?: boolean;
   isRead?: boolean;

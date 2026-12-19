@@ -14,7 +14,7 @@ export const createAdminSchema = z.object({
       .toLowerCase()
       .trim()
       .regex(/^[a-z0-9_.-]+$/, 'Username may only contain letters, numbers, _, ., -'),
-    password: z.string().min(10, 'Admin password must be at least 10 characters'),
+    password: z.string().min(4, 'Admin password must be at least 4 characters'),
     email: z.string().email('Invalid email address').toLowerCase().trim().optional(),
     avatarKey: z.string().optional(),
   }).refine((data) => Boolean(data.name || data.displayName), {
@@ -46,7 +46,7 @@ export const updateAdminStatusSchema = z.object({
 
 export const resetAdminPasswordSchema = z.object({
   body: z.object({
-    newPassword: z.string().min(10, 'New password must be at least 10 characters'),
+    newPassword: z.string().min(4, 'New password must be at least 4 characters'),
   }),
 });
 

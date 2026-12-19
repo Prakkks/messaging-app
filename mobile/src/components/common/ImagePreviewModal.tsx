@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -9,14 +9,14 @@ import {
   Dimensions,
   Animated,
   Platform,
-  ScrollView,
+  PanResponder,
   ActivityIndicator,
   Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, colors as themeColors } from '../../theme/index';
-import { getInitials, resolveAvatarUrl } from '../../utils/formatters';
+import { getInitials, resolveAvatarUrl, resolveHighResMediaUrl } from '../../utils/formatters';
 import { savePhotoToDevice } from '../../utils/mediaSave';
 
 export interface ImagePreviewModalProps {
@@ -31,6 +31,16 @@ export interface ImagePreviewModalProps {
   onClose: () => void;
 }
 
+const MIN_SCALE = 1;
+const MAX_SCALE = 5;
+
+function getTouchDistance(touches: readonly any[]): number {
+  if (!touches || touches.length < 2) return 0;
+  const dx = touches[0].pageX - touches[1].pageX;
+  const dy = touches[0].pageY - touches[1].pageY;
+  return Math.hypot(dx, dy);
+}
+
 export function ImagePreviewModal({
   visible,
   avatarKey,
@@ -42,31 +52,107 @@ export function ImagePreviewModal({
   useModal = true,
   onClose,
 }: ImagePreviewModalProps) {
-  const { colors, typography, radius } = useTheme();
+  const { typography } = useTheme();
   const insets = useSafeAreaInsets();
 
   const [imageError, setImageError] = useState(false);
+  const [useFallbackStdUrl, setUseFallbackStdUrl] = useState(false);
   const [zoomScale, setZoomScale] = useState(1);
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
-  // Zoom animation for smooth scaling transitions
-  const zoomAnim = useRef(new Animated.Value(1)).current;
-  const scaleAnim = useRef(new Animated.Value(0.85)).current;
+  const scaleAnim = useRef(new Animated.Value(0.9)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
-  const lastTapRef = useRef<number>(0);
-  const scrollViewRef = useRef<any>(null);
+  const zoomAnim = useRef(new Animated.Value(1)).current;
+  const panXAnim = useRef(new Animated.Value(0)).current;
+  const panYAnim = useRef(new Animated.Value(0)).current;
+
+  const currentScaleRef = useRef(1);
+  const currentPanXRef = useRef(0);
+  const currentPanYRef = useRef(0);
+
+  const pinchStartDistRef = useRef(0);
+  const pinchStartScaleRef = useRef(1);
+  const dragStartPanXRef = useRef(0);
+  const dragStartPanYRef = useRef(0);
+  const isPinchingRef = useRef(false);
+  const maxMoveDeltaRef = useRef(0);
+  const lastTapTimeRef = useRef(0);
 
   const rawUrl = imageUrl || avatarKey;
-  const resolvedUrl = resolveAvatarUrl(rawUrl || undefined);
-  const activeDisplayUrl = resolvedUrl;
+  const stdUrl = resolveAvatarUrl(rawUrl || undefined);
+  const hdUrl = resolveHighResMediaUrl(rawUrl || undefined);
+  const activeDisplayUrl = useFallbackStdUrl ? stdUrl : hdUrl || stdUrl;
+
+  const windowDim = Dimensions.get('window');
+  const isLandscape = windowDim.width > windowDim.height;
+  const imageWidth = windowDim.width;
+  const imageHeight = isLandscape
+    ? windowDim.height - 120
+    : Math.min(windowDim.height * 0.76, windowDim.height - 160);
+
+  const clampPan = useCallback(
+    (x: number, y: number, scale: number) => {
+      if (scale <= 1) return { x: 0, y: 0 };
+      const maxX = ((scale - 1) * imageWidth) / 2;
+      const maxY = ((scale - 1) * imageHeight) / 2;
+      return {
+        x: Math.max(-maxX, Math.min(maxX, x)),
+        y: Math.max(-maxY, Math.min(maxY, y)),
+      };
+    },
+    [imageWidth, imageHeight]
+  );
+
+  const animateToTransform = useCallback(
+    (targetScale: number, targetX = 0, targetY = 0) => {
+      const clampedScale = Number(
+        Math.max(MIN_SCALE, Math.min(MAX_SCALE, targetScale)).toFixed(2)
+      );
+      const clampedPan = clampPan(targetX, targetY, clampedScale);
+
+      currentScaleRef.current = clampedScale;
+      currentPanXRef.current = clampedPan.x;
+      currentPanYRef.current = clampedPan.y;
+      setZoomScale(clampedScale);
+
+      Animated.parallel([
+        Animated.spring(zoomAnim, {
+          toValue: clampedScale,
+          useNativeDriver: true,
+          friction: 7,
+          tension: 65,
+        }),
+        Animated.spring(panXAnim, {
+          toValue: clampedPan.x,
+          useNativeDriver: true,
+          friction: 7,
+          tension: 65,
+        }),
+        Animated.spring(panYAnim, {
+          toValue: clampedPan.y,
+          useNativeDriver: true,
+          friction: 7,
+          tension: 65,
+        }),
+      ]).start();
+    },
+    [clampPan, zoomAnim, panXAnim, panYAnim]
+  );
 
   useEffect(() => {
     if (visible) {
       setImageError(false);
+      setUseFallbackStdUrl(false);
       setZoomScale(1);
       setSaveSuccess(false);
+
+      currentScaleRef.current = 1;
+      currentPanXRef.current = 0;
+      currentPanYRef.current = 0;
       zoomAnim.setValue(1);
+      panXAnim.setValue(0);
+      panYAnim.setValue(0);
 
       Animated.parallel([
         Animated.spring(scaleAnim, {
@@ -83,57 +169,152 @@ export function ImagePreviewModal({
         }),
       ]).start();
     } else {
-      scaleAnim.setValue(0.85);
+      scaleAnim.setValue(0.9);
       opacityAnim.setValue(0);
+      currentScaleRef.current = 1;
+      currentPanXRef.current = 0;
+      currentPanYRef.current = 0;
       setZoomScale(1);
       zoomAnim.setValue(1);
+      panXAnim.setValue(0);
+      panYAnim.setValue(0);
     }
-  }, [visible, resolvedUrl, scaleAnim, opacityAnim, zoomAnim]);
-
-  // Animate zoom scale changes smoothly
-  const applyZoom = (newScale: number) => {
-    const clamped = Math.max(1, Math.min(newScale, 3.5));
-    setZoomScale(clamped);
-    Animated.spring(zoomAnim, {
-      toValue: clamped,
-      useNativeDriver: true,
-      friction: 7,
-      tension: 50,
-    }).start();
-  };
+  }, [visible, rawUrl, scaleAnim, opacityAnim, zoomAnim, panXAnim, panYAnim]);
 
   const handleZoomIn = () => {
-    applyZoom(Number((zoomScale + 0.5).toFixed(1)));
+    animateToTransform(
+      currentScaleRef.current + 0.75,
+      currentPanXRef.current,
+      currentPanYRef.current
+    );
   };
 
   const handleZoomOut = () => {
-    applyZoom(Number((zoomScale - 0.5).toFixed(1)));
+    const next = currentScaleRef.current - 0.75;
+    if (next <= 1.05) {
+      animateToTransform(1, 0, 0);
+    } else {
+      animateToTransform(next, currentPanXRef.current, currentPanYRef.current);
+    }
   };
 
   const handleResetZoom = () => {
-    applyZoom(1);
+    animateToTransform(1, 0, 0);
   };
 
-  // Double-tap on image toggles between 1x and 2x
-  const handleDoubleTap = () => {
-    const now = Date.now();
-    const DOUBLE_TAP_DELAY = 300;
-    if (now - lastTapRef.current < DOUBLE_TAP_DELAY) {
-      if (zoomScale > 1) {
-        applyZoom(1);
-      } else {
-        applyZoom(2);
-      }
-    }
-    lastTapRef.current = now;
-  };
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: (_, g) =>
+        g.numberActiveTouches >= 2 ||
+        (currentScaleRef.current > 1 && (Math.abs(g.dx) > 2 || Math.abs(g.dy) > 2)),
+      onPanResponderGrant: (evt) => {
+        maxMoveDeltaRef.current = 0;
+        const touches = evt.nativeEvent.touches;
+        if (touches.length >= 2) {
+          isPinchingRef.current = true;
+          pinchStartDistRef.current = getTouchDistance(touches);
+          pinchStartScaleRef.current = currentScaleRef.current;
+        } else {
+          isPinchingRef.current = false;
+          dragStartPanXRef.current = currentPanXRef.current;
+          dragStartPanYRef.current = currentPanYRef.current;
+        }
+      },
+      onPanResponderMove: (evt, g) => {
+        const touches = evt.nativeEvent.touches;
+        maxMoveDeltaRef.current = Math.max(
+          maxMoveDeltaRef.current,
+          Math.abs(g.dx),
+          Math.abs(g.dy)
+        );
 
-  // Save photo to device gallery
+        if (touches.length >= 2) {
+          const dist = getTouchDistance(touches);
+          if (!isPinchingRef.current || pinchStartDistRef.current <= 0) {
+            isPinchingRef.current = true;
+            pinchStartDistRef.current = dist;
+            pinchStartScaleRef.current = currentScaleRef.current;
+            return;
+          }
+
+          if (dist > 0) {
+            const rawScale =
+              pinchStartScaleRef.current * (dist / pinchStartDistRef.current);
+            const nextScale = Math.max(0.85, Math.min(MAX_SCALE, rawScale));
+            currentScaleRef.current = nextScale;
+            zoomAnim.setValue(nextScale);
+            setZoomScale(Number(Math.max(1, nextScale).toFixed(1)));
+
+            if (nextScale <= 1) {
+              currentPanXRef.current = 0;
+              currentPanYRef.current = 0;
+              panXAnim.setValue(0);
+              panYAnim.setValue(0);
+            }
+          }
+          return;
+        }
+
+        if (!isPinchingRef.current && currentScaleRef.current > 1) {
+          const nextX = dragStartPanXRef.current + g.dx;
+          const nextY = dragStartPanYRef.current + g.dy;
+          const clamped = clampPan(nextX, nextY, currentScaleRef.current);
+          currentPanXRef.current = clamped.x;
+          currentPanYRef.current = clamped.y;
+          panXAnim.setValue(clamped.x);
+          panYAnim.setValue(clamped.y);
+        }
+      },
+      onPanResponderRelease: () => {
+        if (isPinchingRef.current) {
+          isPinchingRef.current = false;
+          if (currentScaleRef.current < 1.05) {
+            animateToTransform(1, 0, 0);
+          } else {
+            animateToTransform(
+              currentScaleRef.current,
+              currentPanXRef.current,
+              currentPanYRef.current
+            );
+          }
+          return;
+        }
+
+        // Check for double-tap zoom toggle when user tapped without dragging
+        if (maxMoveDeltaRef.current < 8) {
+          const now = Date.now();
+          if (now - lastTapTimeRef.current < 300) {
+            lastTapTimeRef.current = 0;
+            if (currentScaleRef.current > 1.05) {
+              animateToTransform(1, 0, 0);
+            } else {
+              animateToTransform(2.5, 0, 0);
+            }
+            return;
+          }
+          lastTapTimeRef.current = now;
+        }
+      },
+      onPanResponderTerminate: () => {
+        isPinchingRef.current = false;
+        if (currentScaleRef.current < 1.05) {
+          animateToTransform(1, 0, 0);
+        }
+      },
+    })
+  ).current;
+
+  // Save full-resolution HD photo to device gallery (falls back to standard URL if legacy upload lacks -hd)
   const handleSavePhoto = async () => {
-    if (!resolvedUrl) return;
+    const primaryUrl = (!useFallbackStdUrl && hdUrl) ? hdUrl : stdUrl;
+    if (!primaryUrl) return;
     setIsSaving(true);
     try {
-      const result = await savePhotoToDevice(resolvedUrl);
+      let result = await savePhotoToDevice(primaryUrl);
+      if (!result.success && stdUrl && primaryUrl !== stdUrl) {
+        result = await savePhotoToDevice(stdUrl);
+      }
       if (result.success) {
         setSaveSuccess(true);
         setTimeout(() => setSaveSuccess(false), 3500);
@@ -152,20 +333,22 @@ export function ImagePreviewModal({
     return null;
   }
 
-  const isFileName = Boolean(name && (name.includes('.') || name.startsWith('image_') || name.startsWith('file_') || name.startsWith('photo_')));
+  const isFileName = Boolean(
+    name &&
+      (name.includes('.') ||
+        name.startsWith('image_') ||
+        name.startsWith('file_') ||
+        name.startsWith('photo_'))
+  );
   const displayTitle = isFileName || !name ? 'Photo' : name;
-  const displayInitials = initials || (name && !isFileName ? getInitials(name) : '??');
-  const showImage = Boolean(resolvedUrl && !imageError);
-
-  const windowDim = Dimensions.get('window');
-  const isLandscape = windowDim.width > windowDim.height;
-  const imageWidth = windowDim.width - 24;
-  const imageHeight = isLandscape ? windowDim.height - 140 : Math.min(windowDim.height * 0.68, 560);
+  const displayInitials =
+    initials || (name && !isFileName ? getInitials(name) : '??');
+  const showImage = Boolean(activeDisplayUrl && !imageError);
 
   const content = (
     <View style={[styles.backdrop, !useModal && styles.overlayBackdrop]}>
-      {/* Tap background to dismiss (only when not zoomed in) */}
-      {zoomScale === 1 && (
+      {/* Tap background outside image to dismiss when unzoomed */}
+      {zoomScale <= 1 && (
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       )}
 
@@ -174,23 +357,28 @@ export function ImagePreviewModal({
         style={[
           styles.headerBar,
           {
-            paddingTop: Math.max(insets.top, Platform.OS === 'android' ? 24 : 16) + 8,
+            paddingTop:
+              Math.max(insets.top, Platform.OS === 'android' ? 24 : 16) + 8,
           },
         ]}
       >
         <View style={styles.headerInfo}>
-          <Text style={[styles.headerTitle, { fontFamily: typography.fontFamily.semiBold }]}>
+          <Text
+            style={[
+              styles.headerTitle,
+              { fontFamily: typography.fontFamily.semiBold },
+            ]}
+          >
             {displayTitle}
           </Text>
-          {subtitle ? (
-            <Text style={[styles.headerSubtitle, { fontFamily: typography.fontFamily.regular }]}>
-              {subtitle}
-            </Text>
-          ) : (
-            <Text style={[styles.headerSubtitle, { fontFamily: typography.fontFamily.regular }]}>
-              Double tap to zoom • Pinch or use controls
-            </Text>
-          )}
+          <Text
+            style={[
+              styles.headerSubtitle,
+              { fontFamily: typography.fontFamily.regular },
+            ]}
+          >
+            {subtitle || 'Pinch, double-tap, or use + / − to zoom'}
+          </Text>
         </View>
 
         <Pressable
@@ -204,77 +392,112 @@ export function ImagePreviewModal({
         </Pressable>
       </View>
 
-      {/* Center: Interactive Zoomable Image Preview */}
-      <View style={styles.centerContainer} pointerEvents="box-none">
-        <ScrollView
-          ref={scrollViewRef}
-          contentContainerStyle={styles.scrollContent}
-          maximumZoomScale={4}
-          minimumZoomScale={1}
-          centerContent
-          showsHorizontalScrollIndicator={false}
-          showsVerticalScrollIndicator={false}
-          bouncesZoom
+      {/* Center: Interactive Pinch + Drag + Double-Tap HD Image Stage */}
+      <View style={styles.centerContainer} {...panResponder.panHandlers}>
+        <Animated.View
+          style={[
+            styles.imageCard,
+            {
+              width: imageWidth,
+              height: imageHeight,
+              backgroundColor: backgroundColor || 'transparent',
+              opacity: opacityAnim,
+              transform: [
+                { translateX: panXAnim },
+                { translateY: panYAnim },
+                { scale: scaleAnim },
+                { scale: zoomAnim },
+              ],
+            },
+          ]}
         >
-          <Pressable onPress={handleDoubleTap}>
-            <Animated.View
-              style={[
-                styles.imageCard,
-                {
-                  width: imageWidth,
-                  height: imageHeight,
-                  borderRadius: 20,
-                  backgroundColor: backgroundColor || 'transparent',
-                  transform: [
-                    { scale: scaleAnim },
-                    { scale: zoomAnim },
-                  ],
-                  opacity: opacityAnim,
-                },
-              ]}
-            >
-              {showImage ? (
-                <Image
-                  source={{ uri: activeDisplayUrl! }}
-                  style={[styles.fullImage, { borderRadius: 20 }]}
-                  resizeMode="contain"
-                  onError={() => {
-                    setImageError(true);
-                  }}
-                />
-              ) : (
-                <View style={styles.initialsContainer}>
-                  <Text
-                    style={[
-                      styles.initialsText,
-                      {
-                        fontSize: Math.round(Math.min(imageWidth, imageHeight) * 0.35),
-                        fontFamily: typography.fontFamily.bold,
-                      },
-                    ]}
-                  >
-                    {displayInitials}
-                  </Text>
-                </View>
-              )}
-            </Animated.View>
-          </Pressable>
-        </ScrollView>
+          {showImage ? (
+            <Image
+              source={{ uri: activeDisplayUrl! }}
+              style={styles.fullImage}
+              resizeMode="contain"
+              onError={() => {
+                if (!useFallbackStdUrl && hdUrl && stdUrl && hdUrl !== stdUrl) {
+                  setUseFallbackStdUrl(true);
+                } else {
+                  setImageError(true);
+                }
+              }}
+            />
+          ) : (
+            <View style={styles.initialsContainer}>
+              <Text
+                style={[
+                  styles.initialsText,
+                  {
+                    fontSize: Math.round(
+                      Math.min(imageWidth, imageHeight) * 0.35
+                    ),
+                    fontFamily: typography.fontFamily.bold,
+                  },
+                ]}
+              >
+                {displayInitials}
+              </Text>
+            </View>
+          )}
+        </Animated.View>
       </View>
 
-      {/* Bottom Floating Action Ribbon: Zoom Controls & Save Button */}
+      {/* Bottom Floating Action Ribbon: Zoom Controls (- / 1x / +) & HD Save Button */}
       <Animated.View
         style={[
           styles.bottomControlsBar,
           {
-            paddingBottom: Math.max(insets.bottom, Platform.OS === 'android' ? 24 : 16) + 12,
+            paddingBottom:
+              Math.max(insets.bottom, Platform.OS === 'android' ? 24 : 16) + 12,
             opacity: opacityAnim,
           },
         ]}
       >
-      
+        {showImage && (
+          <View style={styles.zoomPill}>
+            <Pressable
+              onPress={handleZoomOut}
+              disabled={zoomScale <= 1}
+              hitSlop={8}
+              style={[styles.zoomBtn, zoomScale <= 1 && styles.btnDisabled]}
+              accessibilityLabel="Zoom out"
+            >
+              <Ionicons name="remove" size={18} color={themeColors.white} />
+            </Pressable>
 
-        {/* Save Photo to Device Gallery Button */}
+            <Pressable
+              onPress={handleResetZoom}
+              hitSlop={6}
+              style={styles.zoomBadgeBtn}
+              accessibilityLabel="Reset zoom"
+            >
+              <Text
+                style={[
+                  styles.zoomBadgeText,
+                  { fontFamily: typography.fontFamily.semiBold },
+                ]}
+              >
+                {Math.round(zoomScale * 100)}%
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={handleZoomIn}
+              disabled={zoomScale >= MAX_SCALE}
+              hitSlop={8}
+              style={[
+                styles.zoomBtn,
+                zoomScale >= MAX_SCALE && styles.btnDisabled,
+              ]}
+              accessibilityLabel="Zoom in"
+            >
+              <Ionicons name="add" size={18} color={themeColors.white} />
+            </Pressable>
+          </View>
+        )}
+
         {showImage && (
           <Pressable
             onPress={handleSavePhoto}
@@ -286,7 +509,11 @@ export function ImagePreviewModal({
             ]}
           >
             {isSaving ? (
-              <ActivityIndicator size="small" color={themeColors.white} style={{ marginRight: 6 }} />
+              <ActivityIndicator
+                size="small"
+                color={themeColors.white}
+                style={{ marginRight: 6 }}
+              />
             ) : (
               <Ionicons
                 name={saveSuccess ? 'checkmark-circle' : 'download-outline'}
@@ -295,8 +522,17 @@ export function ImagePreviewModal({
                 style={{ marginRight: 6 }}
               />
             )}
-            <Text style={[styles.saveBtnText, { fontFamily: typography.fontFamily.bold }]}>
-              {saveSuccess ? 'Saved to Photos' : isSaving ? 'Saving...' : 'Save Photo'}
+            <Text
+              style={[
+                styles.saveBtnText,
+                { fontFamily: typography.fontFamily.bold },
+              ]}
+            >
+              {saveSuccess
+                ? 'Saved HD'
+                : isSaving
+                ? 'Saving...'
+                : 'Save Photo'}
             </Text>
           </Pressable>
         )}
@@ -324,7 +560,7 @@ export function ImagePreviewModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.94)',
+    backgroundColor: 'rgba(0, 0, 0, 0.96)',
     justifyContent: 'space-between',
   },
   overlayBackdrop: {
@@ -369,20 +605,9 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  scrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: 16,
+    overflow: 'hidden',
   },
   imageCard: {
-    overflow: 'hidden',
-    shadowColor: themeColors.black,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.6,
-    shadowRadius: 28,
-    elevation: 20,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -410,22 +635,22 @@ const styles = StyleSheet.create({
   zoomPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(30, 41, 59, 0.85)',
+    backgroundColor: 'rgba(30, 41, 59, 0.9)',
     borderRadius: 24,
     paddingHorizontal: 6,
-    paddingVertical: 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
+    paddingVertical: 5,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.18)',
   },
   zoomBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     alignItems: 'center',
     justifyContent: 'center',
   },
   btnDisabled: {
-    opacity: 0.4,
+    opacity: 0.35,
   },
   zoomBadgeBtn: {
     paddingHorizontal: 8,
@@ -434,7 +659,7 @@ const styles = StyleSheet.create({
   zoomBadgeText: {
     fontSize: 13,
     color: themeColors.slate[200],
-    minWidth: 42,
+    minWidth: 46,
     textAlign: 'center',
   },
   saveBtn: {
@@ -442,7 +667,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: themeColors.blue[600],
     paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderRadius: 24,
     shadowColor: themeColors.blue[600],
     shadowOffset: { width: 0, height: 4 },

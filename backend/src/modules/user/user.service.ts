@@ -130,12 +130,12 @@ export async function updateOwnAvatar(
 
     [optimizedBuffer, hdBuffer] = await Promise.all([
       buildPipeline()
-        .resize(160, 160, { fit: 'cover', position: 'center' })
-        .jpeg({ quality: 68, mozjpeg: true })
+        .resize(320, 320, { fit: 'cover', position: 'center' })
+        .jpeg({ quality: 86, mozjpeg: true })
         .toBuffer(),
       buildPipeline()
-        .resize(960, 960, { fit: 'inside', withoutEnlargement: true })
-        .jpeg({ quality: 86, mozjpeg: true })
+        .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
+        .jpeg({ quality: 95, mozjpeg: true })
         .toBuffer(),
     ]);
   } catch {

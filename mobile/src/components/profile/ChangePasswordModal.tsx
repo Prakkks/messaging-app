@@ -144,7 +144,7 @@ export function ChangePasswordModal({
           ref={newPasswordInputRef}
           label="New Password"
           required
-          placeholder="Minimum 10 characters"
+          placeholder="Minimum 4 characters"
           value={newPassword}
           onChangeText={(val) => {
             setNewPassword(val);

@@ -554,6 +554,124 @@ export function useConversation(options?: UseConversationOptions) {
     [conversation, currentUser],
   );
 
+  // Send media message optimistically in-bubble (no ugly external "Uploading voice-note..." banner)
+  const sendMediaUploadMessage = useCallback(
+    async (
+      pendingUpload: {
+        uri: string;
+        filename: string;
+        mimeType: string;
+        mediaCategory: 'IMAGE' | 'VIDEO' | 'VOICE' | 'DOCUMENT';
+        captionText?: string;
+        cropRect?: {
+          left: number;
+          top: number;
+          width: number;
+          height: number;
+        };
+      },
+      replyToItem?: ChatMessageItem | null,
+    ) => {
+      if (!conversation) return;
+      const idempotencyKey = Crypto.randomUUID();
+      const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const isCurrentlyOffline = !networkService.getIsConnected();
+      const trimmedCaption = pendingUpload.captionText?.trim() || '';
+
+      const optimisticMediaMsg: ChatMessageItem = {
+        id: tempId,
+        conversationId: conversation.id,
+        senderId: currentUser?.userId || 'me',
+        senderRole: (currentUser?.role as any) || 'CUSTOMER',
+        senderName: currentUser?.displayName || 'Me',
+        senderUsername: currentUser?.username || 'me',
+        senderAvatarKey: currentUser?.avatarKey,
+        type: pendingUpload.mediaCategory,
+        content: trimmedCaption,
+        mediaAssets: [
+          {
+            id: 'temp-preview',
+            type: pendingUpload.mediaCategory,
+            mimeType: pendingUpload.mimeType,
+            sizeBytes: 0,
+            originalName: pendingUpload.filename,
+            url: pendingUpload.uri,
+          },
+        ],
+        pendingUpload,
+        idempotencyKey,
+        createdAt: new Date().toISOString(),
+        isOptimistic: !isCurrentlyOffline,
+        isFailed: isCurrentlyOffline,
+        replyToMessageId: replyToItem?.id,
+        replyTo: replyToItem
+          ? {
+              id: replyToItem.id,
+              senderName: replyToItem.senderName,
+              content: replyToItem.content,
+              type: replyToItem.type,
+            }
+          : undefined,
+      };
+
+      // Immediately place the bubble in the conversation thread
+      setMessages((prev) => [...prev, optimisticMediaMsg]);
+
+      if (isCurrentlyOffline) {
+        networkService.markDisconnected();
+        return;
+      }
+
+      try {
+        const uploadRes = await uploadMediaApi(
+          {
+            uri: pendingUpload.uri,
+            name: pendingUpload.filename,
+            type: pendingUpload.mimeType,
+          },
+          pendingUpload.mediaCategory,
+          undefined,
+          pendingUpload.cropRect,
+        );
+
+        const confirmed = await sendMessageApi(conversation.id, {
+          content: trimmedCaption || undefined,
+          type: pendingUpload.mediaCategory,
+          mediaAssetIds: [uploadRes.id],
+          idempotencyKey,
+          replyToMessageId: replyToItem?.id,
+        });
+
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === tempId || m.idempotencyKey === idempotencyKey
+              ? {
+                  ...confirmed,
+                  isOptimistic: false,
+                  isFailed: false,
+                  isDelivered: Boolean(confirmed.isDelivered || partnerUser?.isOnline),
+                }
+              : m,
+          ),
+        );
+
+        setConversation((prev) =>
+          prev ? { ...prev, unreadByAdmin: 0, unreadByCustomer: 0 } : null,
+        );
+        if (conversation.id && !conversation.id.startsWith('conv-mock')) {
+          void markConversationReadApi(conversation.id).catch(() => {});
+        }
+      } catch {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === tempId ? { ...m, isOptimistic: false, isFailed: true } : m,
+          ),
+        );
+      }
+    },
+    [conversation, currentUser],
+  );
+
   // Record a failed media upload in the thread so user can manually Resend it
   const recordFailedMediaUpload = useCallback(
     (
@@ -630,10 +748,12 @@ export function useConversation(options?: UseConversationOptions) {
 
         // If the media file itself failed to upload while offline, upload it first
         if ((!assetIds || assetIds.length === 0) && targetMsg.pendingUpload) {
-          const { uri, filename, mimeType, mediaCategory } = targetMsg.pendingUpload;
+          const { uri, filename, mimeType, mediaCategory, cropRect } = targetMsg.pendingUpload;
           const uploadRes = await uploadMediaApi(
             { uri, name: filename, type: mimeType },
             mediaCategory,
+            undefined,
+            cropRect,
           );
           assetIds = [uploadRes.id];
         }
@@ -897,6 +1017,7 @@ export function useConversation(options?: UseConversationOptions) {
     typingUsers,
     partnerUser,
     sendMessage,
+    sendMediaUploadMessage,
     retryMessage,
     dismissFailedMessage,
     recordFailedMediaUpload,

@@ -25,6 +25,7 @@ import {
   Image,
   Alert,
   Animated,
+  PanResponder,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -56,7 +57,7 @@ import {
   formatSeenStatusTimestamp,
   isDifferentCalendarDay,
 } from '../src/utils/formatters';
-import { uploadMediaApi } from '../src/api/conversation.api';
+import { uploadMediaApi, type MediaCropNormRect } from '../src/api/conversation.api';
 import { updateCustomerApi, fetchCustomerByIdApi, adjustCustomerPointsApi } from '../src/api/customer.api';
 import { getCustomerRank } from '../src/utils/customerRank';
 import { AppRoutes } from '../src/constants/routes';
@@ -318,9 +319,9 @@ export default function UniversalConversationScreen() {
     typingUsers,
     partnerUser,
     sendMessage,
+    sendMediaUploadMessage,
     retryMessage,
     dismissFailedMessage,
-    recordFailedMediaUpload,
     loadEarlierMessages,
     loadEarlierUntilMessage,
     handleInputTyping,
@@ -375,19 +376,21 @@ export default function UniversalConversationScreen() {
 
   // Media attachment picker modal
   const [showAttachMenu, setShowAttachMenu] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<{ name: string; percent: number } | null>(null);
 
   // Image & Video preview modals
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [previewVideoUrl, setPreviewVideoUrl] = useState<{ url: string; title?: string } | null>(null);
   const [partnerPhotoModalVisible, setPartnerPhotoModalVisible] = useState(false);
 
-  // Pending photo and video confirmation modals (crop, watch, caption before send)
+  // Pending photo and video confirmation modals (preview first, optional in-place crop, caption before send)
   const [pendingPhoto, setPendingPhoto] = useState<{
     uri: string;
     filename: string;
     mimeType: string;
     caption: string;
+    width?: number;
+    height?: number;
+    cropRect?: MediaCropNormRect;
   } | null>(null);
 
   const [pendingVideo, setPendingVideo] = useState<{
@@ -786,59 +789,43 @@ export default function UniversalConversationScreen() {
     }
   };
 
-  // ── Media Upload Flow (Direct Server Filesystem Storage) ───────────────────
+  // ── Media Upload Flow (Optimistic In-Bubble Delivery — Zero Ugly Upload Banner) ──
   const processAndUploadFile = async (
     uri: string,
     filename: string,
     mimeType: string,
     mediaCategory: 'IMAGE' | 'VIDEO' | 'VOICE' | 'DOCUMENT',
     captionText?: string,
+    cropRect?: MediaCropNormRect,
   ) => {
     setShowAttachMenu(false);
-    setUploadProgress({ name: filename, percent: 0 });
+    const textToSend =
+      captionText !== undefined ? captionText.trim() : inputText.trim() || undefined;
+    const replySnapshot = replyingTo;
 
-    try {
-      const uploadRes = await uploadMediaApi(
-        { uri, name: filename, type: mimeType },
-        mediaCategory,
-        (percent) => {
-          setUploadProgress({ name: filename, percent });
-        },
-      );
-
-      const textToSend = captionText !== undefined ? captionText.trim() : (inputText.trim() || undefined);
-
-      // Immediately send message with the uploaded media asset ID
-      await sendMessage(
-        textToSend || undefined,
-        mediaCategory,
-        [uploadRes.id],
-        { url: uploadRes.url || uri, type: mediaCategory, name: filename },
-      );
-      if (captionText === undefined) {
-        setInputText('');
-        setInputHeight(40);
-      }
-    } catch {
-      const fallbackCaption = captionText !== undefined ? captionText.trim() : (inputText.trim() || undefined);
-      recordFailedMediaUpload(
-        {
-          uri,
-          filename,
-          mimeType,
-          mediaCategory,
-          captionText: fallbackCaption,
-        },
-        replyingTo,
-      );
-      if (captionText === undefined && fallbackCaption) {
-        setInputText('');
-        setInputHeight(40);
-      }
-      setReplyingTo(null);
-    } finally {
-      setUploadProgress(null);
+    if (captionText === undefined && textToSend) {
+      setInputText('');
+      setInputHeight(40);
     }
+    if (replySnapshot) {
+      setReplyingTo(null);
+    }
+
+    setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd?.({ animated: true });
+    }, 60);
+
+    await sendMediaUploadMessage(
+      {
+        uri,
+        filename,
+        mimeType,
+        mediaCategory,
+        captionText: textToSend,
+        cropRect,
+      },
+      replySnapshot,
+    );
   };
 
   const handlePickImage = async (useCamera = false) => {
@@ -859,12 +846,12 @@ export default function UniversalConversationScreen() {
         ? await ImagePicker.launchCameraAsync({
             mediaTypes: ['images'],
             allowsEditing: false,
-            quality: 0.75,
+            quality: 1,
           })
         : await ImagePicker.launchImageLibraryAsync({
             mediaTypes: ['images'],
             allowsEditing: false,
-            quality: 0.75,
+            quality: 1,
           });
 
       if (!result.canceled && result.assets?.[0]) {
@@ -885,6 +872,8 @@ export default function UniversalConversationScreen() {
           filename,
           mimeType,
           caption: '',
+          width: asset.width,
+          height: asset.height,
         });
       }
     } catch {
@@ -933,53 +922,33 @@ export default function UniversalConversationScreen() {
     }
   };
 
-  const handleConfirmSendPhoto = async () => {
+  const handleConfirmSendPhoto = async (overrideCropRect?: MediaCropNormRect) => {
     if (!pendingPhoto) return;
-    setIsSendingMedia(true);
-    try {
-      await processAndUploadFile(
-        pendingPhoto.uri,
-        pendingPhoto.filename,
-        pendingPhoto.mimeType,
-        'IMAGE',
-        pendingPhoto.caption,
-      );
-      setPendingPhoto(null);
-    } finally {
-      setIsSendingMedia(false);
-    }
-  };
-
-  const handleCropPendingPhoto = async () => {
-    try {
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        quality: 0.75,
-      });
-      if (!result.canceled && result.assets?.[0]) {
-        const cropped = result.assets[0];
-        setPendingPhoto((prev) => (prev ? { ...prev, uri: cropped.uri } : null));
-      }
-    } catch {
-      // Ignore crop error
-    }
+    const snap = pendingPhoto;
+    const activeCrop = overrideCropRect ?? snap.cropRect;
+    setPendingPhoto(null);
+    setIsSendingMedia(false);
+    void processAndUploadFile(
+      snap.uri,
+      snap.filename,
+      snap.mimeType,
+      'IMAGE',
+      snap.caption,
+      activeCrop,
+    );
   };
 
   const handleConfirmSendVideo = async () => {
     if (!pendingVideo) return;
-    setIsSendingMedia(true);
-    try {
-      await processAndUploadFile(
-        pendingVideo.uri,
-        pendingVideo.filename,
-        pendingVideo.mimeType,
-        'VIDEO',
-      );
-      setPendingVideo(null);
-    } finally {
-      setIsSendingMedia(false);
-    }
+    const snap = pendingVideo;
+    setPendingVideo(null);
+    setIsSendingMedia(false);
+    void processAndUploadFile(
+      snap.uri,
+      snap.filename,
+      snap.mimeType,
+      'VIDEO',
+    );
   };
 
   // ── Voice Recording Flow ───────────────────────────────────────────────────
@@ -2125,13 +2094,11 @@ export default function UniversalConversationScreen() {
                     )}
 
                     {/* Messenger / WhatsApp / Instagram-style Delivery & Seen Status below latest outgoing message */}
-                    {isBubbleRight && isLastMessageInThread && !msg.isFailed && (
+                    {isBubbleRight && isLastMessageInThread && !msg.isFailed && !msg.isOptimistic && (
                       <View style={styles.deliveryStatusRow}>
                         <Ionicons
                           name={
-                            msg.isOptimistic
-                              ? 'time-outline'
-                              : msg.isRead
+                            msg.isRead
                               ? 'checkmark-done'
                               : msg.isDelivered || isPartnerOnline
                               ? 'checkmark-done'
@@ -2151,9 +2118,7 @@ export default function UniversalConversationScreen() {
                             },
                           ]}
                         >
-                          {msg.isOptimistic
-                            ? 'Sending...'
-                            : msg.isRead
+                          {msg.isRead
                             ? 'Seen'
                             : msg.isDelivered || isPartnerOnline
                             ? 'Delivered'
@@ -2179,22 +2144,6 @@ export default function UniversalConversationScreen() {
               />
             )}
           </ScrollView>
-        )}
-
-        {/* Upload Progress Banner */}
-        {uploadProgress && (
-          <View style={[styles.uploadBanner, { backgroundColor: colors.background.muted }]}>
-            <ActivityIndicator size="small" color={colors.primary.default} style={{ marginRight: 8 }} />
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.uploadBannerText,
-                { color: colors.primary.default, fontFamily: typography.fontFamily.medium },
-              ]}
-            >
-              Uploading {uploadProgress.name} ({uploadProgress.percent}%)
-            </Text>
-          </View>
         )}
 
         {/* Message Input Bar (Pinned cleanly above device bottom safe area / keyboard) */}
@@ -2563,7 +2512,7 @@ export default function UniversalConversationScreen() {
                 <View
                   style={{
                     paddingHorizontal: 8,
-                    paddingVertical: 3,
+                 paddingVertical: 3,
                     borderRadius: 8,
                     backgroundColor: isPartnerOnline ? `${colors.status.online}20` : `${colors.text.muted}20`,
                   }}
@@ -2648,18 +2597,23 @@ export default function UniversalConversationScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* Pending Photo Preview & Caption Confirmation Modal */}
+      {/* Pending Photo Preview & In-Place Optional Crop Confirmation Modal */}
       {Boolean(pendingPhoto) && (
         <PendingPhotoModal
           visible={Boolean(pendingPhoto)}
           uri={pendingPhoto?.uri || ''}
+          naturalWidth={pendingPhoto?.width}
+          naturalHeight={pendingPhoto?.height}
+          cropRect={pendingPhoto?.cropRect}
           caption={pendingPhoto?.caption || ''}
           onChangeCaption={(c) =>
             setPendingPhoto((prev) => (prev ? { ...prev, caption: c } : null))
           }
+          onChangeCropRect={(rect) =>
+            setPendingPhoto((prev) => (prev ? { ...prev, cropRect: rect } : null))
+          }
           onClose={() => setPendingPhoto(null)}
-          onSend={handleConfirmSendPhoto}
-          onCrop={handleCropPendingPhoto}
+          onSend={(finalCrop) => void handleConfirmSendPhoto(finalCrop)}
           isSending={isSendingMedia}
         />
       )}
@@ -2690,62 +2644,345 @@ export default function UniversalConversationScreen() {
 function PendingPhotoModal({
   visible,
   uri,
+  naturalWidth,
+  naturalHeight,
+  cropRect,
   caption,
   onChangeCaption,
+  onChangeCropRect,
   onClose,
   onSend,
-  onCrop,
   isSending,
 }: {
   visible: boolean;
   uri: string;
+  naturalWidth?: number;
+  naturalHeight?: number;
+  cropRect?: MediaCropNormRect;
   caption: string;
   onChangeCaption: (c: string) => void;
+  onChangeCropRect: (rect?: MediaCropNormRect) => void;
   onClose: () => void;
-  onSend: () => void;
-  onCrop?: () => void;
+  onSend: (finalCrop?: MediaCropNormRect) => void;
   isSending: boolean;
 }) {
+  const [imgSize, setImgSize] = useState<{ w: number; h: number }>({
+    w: naturalWidth || 0,
+    h: naturalHeight || 0,
+  });
+  const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  const [isCropping, setIsCropping] = useState(false);
+  const [draftCrop, setDraftCrop] = useState<MediaCropNormRect>({
+    left: 0.08,
+    top: 0.08,
+    width: 0.84,
+    height: 0.84,
+  });
+
+  const draftCropRef = useRef<MediaCropNormRect>(draftCrop);
+  draftCropRef.current = draftCrop;
+  const dragStartCropRef = useRef<MediaCropNormRect>(draftCrop);
+
+  useEffect(() => {
+    if (!uri) return;
+    setIsCropping(false);
+    if (naturalWidth && naturalHeight) {
+      setImgSize({ w: naturalWidth, h: naturalHeight });
+    } else {
+      Image.getSize(
+        uri,
+        (w, h) => setImgSize({ w, h }),
+        () => setImgSize({ w: 1000, h: 1000 }),
+      );
+    }
+  }, [uri, naturalWidth, naturalHeight]);
+
+  const fittedRect = useMemo(() => {
+    if (stageSize.w <= 0 || stageSize.h <= 0) {
+      return { x: 0, y: 0, w: 0, h: 0 };
+    }
+    const iw = imgSize.w > 0 ? imgSize.w : 1000;
+    const ih = imgSize.h > 0 ? imgSize.h : 1000;
+    const scale = Math.min(stageSize.w / iw, stageSize.h / ih);
+    const w = iw * scale;
+    const h = ih * scale;
+    return {
+      x: (stageSize.w - w) / 2,
+      y: (stageSize.h - h) / 2,
+      w,
+      h,
+    };
+  }, [stageSize, imgSize]);
+
+  const fittedRef = useRef(fittedRect);
+  fittedRef.current = fittedRect;
+
+  const makeCornerResponder = (corner: 'TL' | 'TR' | 'BL' | 'BR' | 'MOVE') =>
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        dragStartCropRef.current = { ...draftCropRef.current };
+      },
+      onPanResponderMove: (_, g) => {
+        const fit = fittedRef.current;
+        if (fit.w <= 10 || fit.h <= 10) return;
+        const dx = g.dx / fit.w;
+        const dy = g.dy / fit.h;
+        const start = dragStartCropRef.current;
+        const minSize = 0.14;
+
+        if (corner === 'MOVE') {
+          const nextLeft = Math.max(0, Math.min(1 - start.width, start.left + dx));
+          const nextTop = Math.max(0, Math.min(1 - start.height, start.top + dy));
+          setDraftCrop({
+            left: nextLeft,
+            top: nextTop,
+            width: start.width,
+            height: start.height,
+          });
+          return;
+        }
+
+        let left = start.left;
+        let top = start.top;
+        let right = start.left + start.width;
+        let bottom = start.top + start.height;
+
+        if (corner === 'TL' || corner === 'BL') {
+          left = Math.max(0, Math.min(right - minSize, start.left + dx));
+        } else {
+          right = Math.min(1, Math.max(left + minSize, right + dx));
+        }
+
+        if (corner === 'TL' || corner === 'TR') {
+          top = Math.max(0, Math.min(bottom - minSize, start.top + dy));
+        } else {
+          bottom = Math.min(1, Math.max(top + minSize, bottom + dy));
+        }
+
+        setDraftCrop({
+          left,
+          top,
+          width: right - left,
+          height: bottom - top,
+        });
+      },
+    });
+
+  const moveResponder = useRef(makeCornerResponder('MOVE')).current;
+  const tlResponder = useRef(makeCornerResponder('TL')).current;
+  const trResponder = useRef(makeCornerResponder('TR')).current;
+  const blResponder = useRef(makeCornerResponder('BL')).current;
+  const brResponder = useRef(makeCornerResponder('BR')).current;
+
   if (!visible || !uri) return null;
+
+  const handleToggleCropMode = () => {
+    if (!isCropping) {
+      setDraftCrop(
+        cropRect || {
+          left: 0.08,
+          top: 0.08,
+          width: 0.84,
+          height: 0.84,
+        },
+      );
+      setIsCropping(true);
+    } else {
+      onChangeCropRect(draftCrop);
+      setIsCropping(false);
+    }
+  };
+
+  const handleSendPress = () => {
+    const effectiveCrop = isCropping ? draftCrop : cropRect;
+    if (isCropping) {
+      onChangeCropRect(draftCrop);
+      setIsCropping(false);
+    }
+    onSend(effectiveCrop);
+  };
+
+  const activeBox = isCropping ? draftCrop : cropRect;
 
   return (
     <Modal visible={visible} animationType="slide" transparent={false} onRequestClose={onClose}>
       <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: themeColors.black }}>
+        {/* Top Bar: Close | Title | Optional In-Place Crop / Reset */}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 12 }}>
-          <Pressable onPress={onClose} hitSlop={12} style={{ padding: 6 }}>
-            <Ionicons name="close" size={26} color={themeColors.white} />
+          <Pressable
+            onPress={() => {
+              if (isCropping) {
+                setIsCropping(false);
+              } else {
+                onClose();
+              }
+            }}
+            hitSlop={12}
+            style={{ padding: 6 }}
+          >
+            <Ionicons name={isCropping ? 'arrow-back' : 'close'} size={26} color={themeColors.white} />
           </Pressable>
+
           <Text style={{ color: themeColors.white, fontSize: 16, fontWeight: '700' }}>
-            Preview Photo
+            {isCropping ? 'Adjust Crop Area' : 'Preview Photo'}
           </Text>
-          {onCrop ? (
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            {!isCropping && cropRect && (
+              <Pressable
+                onPress={() => onChangeCropRect(undefined)}
+                hitSlop={8}
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.14)',
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 16,
+                }}
+              >
+                <Text style={{ color: themeColors.slate[200], fontSize: 12, fontWeight: '600' }}>Reset</Text>
+              </Pressable>
+            )}
+
             <Pressable
-              onPress={onCrop}
+              onPress={handleToggleCropMode}
               hitSlop={8}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 5,
-                backgroundColor: 'rgba(255,255,255,0.18)',
+                backgroundColor: isCropping ? themeColors.blue[600] : 'rgba(255,255,255,0.18)',
                 paddingHorizontal: 12,
                 paddingVertical: 6,
                 borderRadius: 16,
               }}
             >
-              <Ionicons name="crop" size={15} color={themeColors.white} />
-              <Text style={{ color: themeColors.white, fontSize: 13, fontWeight: '600' }}>Crop</Text>
+              <Ionicons name={isCropping ? 'checkmark' : 'crop'} size={15} color={themeColors.white} />
+              <Text style={{ color: themeColors.white, fontSize: 13, fontWeight: '600' }}>
+                {isCropping ? 'Done' : 'Crop'}
+              </Text>
             </Pressable>
-          ) : (
-            <View style={{ width: 38 }} />
-          )}
+          </View>
         </View>
 
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 12 }}>
-          <Image
-            source={{ uri }}
-            style={{ width: '100%', height: '100%', borderRadius: 12 }}
-            resizeMode="contain"
-          />
+        {/* Center Image Stage (Shows cropped preview cleanly, or interactive crop handles when cropping) */}
+        <View
+          style={{ flex: 1, justifyContent: 'center', alignItems: 'center', marginHorizontal: 12, marginVertical: 6 }}
+          onLayout={(e) => {
+            const { width, height } = e.nativeEvent.layout;
+            setStageSize({ w: width, h: height });
+          }}
+        >
+          {!isCropping && cropRect && fittedRect.w > 0 && fittedRect.h > 0 ? (
+            (() => {
+              const cropAspect = (cropRect.width * fittedRect.w) / Math.max(1, cropRect.height * fittedRect.h);
+              let dispW = stageSize.w;
+              let dispH = dispW / cropAspect;
+              if (dispH > stageSize.h) {
+                dispH = stageSize.h;
+                dispW = dispH * cropAspect;
+              }
+              const fullW = dispW / cropRect.width;
+              const fullH = dispH / cropRect.height;
+              return (
+                <View
+                  style={{
+                    width: dispW,
+                    height: dispH,
+                    overflow: 'hidden',
+                    borderRadius: 12,
+                    backgroundColor: '#000',
+                  }}
+                >
+                  <Image
+                    source={{ uri }}
+                    style={{
+                      width: fullW,
+                      height: fullH,
+                      transform: [
+                        { translateX: -cropRect.left * fullW },
+                        { translateY: -cropRect.top * fullH },
+                      ],
+                    }}
+                    resizeMode="stretch"
+                  />
+                </View>
+              );
+            })()
+          ) : (
+            <View style={{ width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' }}>
+              <Image
+                source={{ uri }}
+                style={{ width: '100%', height: '100%', borderRadius: isCropping ? 0 : 12 }}
+                resizeMode="contain"
+              />
+
+              {/* Interactive In-Place Crop Overlay */}
+              {isCropping && fittedRect.w > 0 && fittedRect.h > 0 && activeBox && (() => {
+                const boxLeft = fittedRect.x + activeBox.left * fittedRect.w;
+                const boxTop = fittedRect.y + activeBox.top * fittedRect.h;
+                const boxW = activeBox.width * fittedRect.w;
+                const boxH = activeBox.height * fittedRect.h;
+
+                return (
+                  <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+                    {/* Dimmed outer masks */}
+                    <View pointerEvents="none" style={{ position: 'absolute', left: fittedRect.x, top: fittedRect.y, width: fittedRect.w, height: Math.max(0, boxTop - fittedRect.y), backgroundColor: 'rgba(0,0,0,0.58)' }} />
+                    <View pointerEvents="none" style={{ position: 'absolute', left: fittedRect.x, top: boxTop + boxH, width: fittedRect.w, height: Math.max(0, fittedRect.y + fittedRect.h - (boxTop + boxH)), backgroundColor: 'rgba(0,0,0,0.58)' }} />
+                    <View pointerEvents="none" style={{ position: 'absolute', left: fittedRect.x, top: boxTop, width: Math.max(0, boxLeft - fittedRect.x), height: boxH, backgroundColor: 'rgba(0,0,0,0.58)' }} />
+                    <View pointerEvents="none" style={{ position: 'absolute', left: boxLeft + boxW, top: boxTop, width: Math.max(0, fittedRect.x + fittedRect.w - (boxLeft + boxW)), height: boxH, backgroundColor: 'rgba(0,0,0,0.58)' }} />
+
+                    {/* Draggable Crop Frame */}
+                    <View
+                      {...moveResponder.panHandlers}
+                      style={{
+                        position: 'absolute',
+                        left: boxLeft,
+                        top: boxTop,
+                        width: boxW,
+                        height: boxH,
+                        borderWidth: 2,
+                        borderColor: '#FFFFFF',
+                      }}
+                    >
+                      {/* Rule-of-thirds grid lines */}
+                      <View pointerEvents="none" style={{ position: 'absolute', left: '33.33%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(255,255,255,0.35)' }} />
+                      <View pointerEvents="none" style={{ position: 'absolute', left: '66.66%', top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(255,255,255,0.35)' }} />
+                      <View pointerEvents="none" style={{ position: 'absolute', top: '33.33%', left: 0, right: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.35)' }} />
+                      <View pointerEvents="none" style={{ position: 'absolute', top: '66.66%', left: 0, right: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.35)' }} />
+                    </View>
+
+                    {/* 4 Corner Handles */}
+                    <View
+                      {...tlResponder.panHandlers}
+                      style={{ position: 'absolute', left: boxLeft - 16, top: boxTop - 16, width: 34, height: 34, justifyContent: 'center', alignItems: 'center' }}
+                    >
+                      <View style={{ width: 18, height: 18, borderTopWidth: 4, borderLeftWidth: 4, borderColor: '#FFFFFF' }} />
+                    </View>
+                    <View
+                      {...trResponder.panHandlers}
+                      style={{ position: 'absolute', left: boxLeft + boxW - 18, top: boxTop - 16, width: 34, height: 34, justifyContent: 'center', alignItems: 'center' }}
+                    >
+                      <View style={{ width: 18, height: 18, borderTopWidth: 4, borderRightWidth: 4, borderColor: '#FFFFFF' }} />
+                    </View>
+                    <View
+                      {...blResponder.panHandlers}
+                      style={{ position: 'absolute', left: boxLeft - 16, top: boxTop + boxH - 18, width: 34, height: 34, justifyContent: 'center', alignItems: 'center' }}
+                    >
+                      <View style={{ width: 18, height: 18, borderBottomWidth: 4, borderLeftWidth: 4, borderColor: '#FFFFFF' }} />
+                    </View>
+                    <View
+                      {...brResponder.panHandlers}
+                      style={{ position: 'absolute', left: boxLeft + boxW - 18, top: boxTop + boxH - 18, width: 34, height: 34, justifyContent: 'center', alignItems: 'center' }}
+                    >
+                      <View style={{ width: 18, height: 18, borderBottomWidth: 4, borderRightWidth: 4, borderColor: '#FFFFFF' }} />
+                    </View>
+                  </View>
+                );
+              })()}
+            </View>
+          )}
         </View>
 
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -2771,7 +3008,7 @@ function PendingPhotoModal({
               value={caption}
               onChangeText={onChangeCaption}
               returnKeyType="send"
-              onSubmitEditing={onSend}
+              onSubmitEditing={handleSendPress}
             />
 
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -2780,7 +3017,7 @@ function PendingPhotoModal({
               </Pressable>
 
               <Pressable
-                onPress={onSend}
+                onPress={handleSendPress}
                 disabled={isSending}
                 style={{ backgroundColor: themeColors.blue[600], paddingVertical: 12, paddingHorizontal: 24, borderRadius: 24, flexDirection: 'row', alignItems: 'center', opacity: isSending ? 0.7 : 1 }}
               >

@@ -192,10 +192,18 @@ export async function registerPushTokenApi(
  * Uses native XMLHttpRequest multipart streaming so React Native OS networking
  * generates the multipart boundary automatically and streams local file:// / content:// URIs.
  */
+export interface MediaCropNormRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 export async function uploadMediaApi(
   file: { uri: string; name: string; type: string },
   mediaType?: 'IMAGE' | 'VIDEO' | 'VOICE' | 'DOCUMENT',
   onProgress?: (progressPercent: number) => void,
+  cropRect?: MediaCropNormRect,
 ): Promise<MediaUploadResponse> {
   const executeUpload = (token: string | null): Promise<MediaUploadResponse> =>
     new Promise((resolve, reject) => {
@@ -208,6 +216,10 @@ export async function uploadMediaApi(
 
       if (mediaType) {
         formData.append('type', mediaType);
+      }
+
+      if (cropRect) {
+        formData.append('crop', JSON.stringify(cropRect));
       }
 
       const xhr = new XMLHttpRequest();

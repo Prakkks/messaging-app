@@ -39,10 +39,18 @@ export function inferMediaType(mimetype: string): MediaType {
 /**
  * Validates uploaded file and persists metadata record in MongoDB.
  */
+export interface CropNormRect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
 export async function createMediaAsset(
   ownerId: string,
   file: Express.Multer.File,
   requestedType?: MediaType,
+  cropRect?: CropNormRect,
 ): Promise<MediaUploadResult> {
   if (!file) {
     throw ApiError.badRequest('No file provided for upload');
@@ -73,34 +81,68 @@ export async function createMediaAsset(
   }
 
   // 3b. Dual-quality image optimization:
-  //     - Save a high-res "-hd" copy (up to 1600px, quality 86) for zooming/saving
-  //     - Compress primary file to average quality (up to 720px, quality 68) for fast chat rendering
+  //     - Preserve original full-resolution "-hd" copy (auto-oriented, up to 3840px, quality 95 / lossless PNG) for crisp zooming & saving
+  //     - Save high-clarity display file (up to 1600px, quality 90) for crisp chat bubble rendering
   let finalSizeBytes = file.size;
   if (type === MediaType.IMAGE && normalizedMime !== 'image/gif' && file.path) {
     try {
       const ext = path.extname(file.filename);
       const stem = file.filename.slice(0, file.filename.length - ext.length);
       const hdPath = path.join(path.dirname(file.path), `${stem}-hd${ext}`);
+      const isPng = normalizedMime === 'image/png';
+      const isWebp = normalizedMime === 'image/webp';
 
       const rawBuf = await fs.promises.readFile(file.path);
+      let workingBuf: Buffer = rawBuf;
+
+      // Apply optional user-selected crop rectangle (normalized 0..1 on oriented image) before generating std & HD files
+      if (
+        cropRect &&
+        Number.isFinite(cropRect.left) &&
+        Number.isFinite(cropRect.top) &&
+        Number.isFinite(cropRect.width) &&
+        Number.isFinite(cropRect.height) &&
+        cropRect.width > 0.02 &&
+        cropRect.height > 0.02
+      ) {
+        const orientedBuf = await sharp(rawBuf).rotate().toBuffer();
+        const meta = await sharp(orientedBuf).metadata();
+        if (meta.width && meta.height) {
+          const left = Math.max(0, Math.min(meta.width - 2, Math.round(cropRect.left * meta.width)));
+          const top = Math.max(0, Math.min(meta.height - 2, Math.round(cropRect.top * meta.height)));
+          const width = Math.max(2, Math.min(meta.width - left, Math.round(cropRect.width * meta.width)));
+          const height = Math.max(2, Math.min(meta.height - top, Math.round(cropRect.height * meta.height)));
+          workingBuf = await sharp(orientedBuf)
+            .extract({ left, top, width, height })
+            .toBuffer();
+        }
+      }
+
+      const stdPipeline = sharp(workingBuf)
+        .rotate()
+        .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true });
+      const hdPipeline = sharp(workingBuf)
+        .rotate()
+        .resize(3840, 3840, { fit: 'inside', withoutEnlargement: true });
+
       const [stdBuf, hdBuf] = await Promise.all([
-        sharp(rawBuf)
-          .rotate()
-          .resize(720, 720, { fit: 'inside', withoutEnlargement: true })
-          .jpeg({ quality: 68, mozjpeg: true })
-          .toBuffer(),
-        sharp(rawBuf)
-          .rotate()
-          .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
-          .jpeg({ quality: 86, mozjpeg: true })
-          .toBuffer(),
+        isPng
+          ? stdPipeline.png({ compressionLevel: 6 }).toBuffer()
+          : isWebp
+          ? stdPipeline.webp({ quality: 90 }).toBuffer()
+          : stdPipeline.jpeg({ quality: 90, mozjpeg: true }).toBuffer(),
+        isPng
+          ? hdPipeline.png({ compressionLevel: 4 }).toBuffer()
+          : isWebp
+          ? hdPipeline.webp({ quality: 96 }).toBuffer()
+          : hdPipeline.jpeg({ quality: 96, mozjpeg: true }).toBuffer(),
       ]);
 
       await Promise.all([
         fs.promises.writeFile(file.path, stdBuf),
         fs.promises.writeFile(hdPath, hdBuf),
       ]);
-      finalSizeBytes = stdBuf.length;
+      finalSizeBytes = hdBuf.length;
     } catch {
       // Keep original uploaded file if sharp cannot process the format (e.g. HEIC without codec)
     }

@@ -7,8 +7,8 @@ import {
 } from '@expo-google-fonts/inter';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import React, { useEffect } from 'react';
-import { View, Text, Pressable, Platform, Image, StyleSheet } from 'react-native';
+import React, { useEffect, useState, useRef } from 'react';
+import { View, Platform, Image, StyleSheet, Animated } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ThemeProvider, useTheme } from '../src/theme/index';
@@ -16,8 +16,6 @@ import { ToastProvider } from '../src/components/common/Toast';
 import { useAuthStore } from '../src/store/auth.store';
 
 export { ErrorBoundary } from 'expo-router';
-
-// Initial route handling is managed by index.tsx and auth guards
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -36,12 +34,10 @@ function RootStackNavigation() {
         <Stack.Screen name="index"         options={{ headerShown: false }} />
         <Stack.Screen name="(auth)"        options={{ headerShown: false }} />
         <Stack.Screen name="(app)"         options={{ headerShown: false }} />
-        {/* Role-based floating tab navigators */}
         <Stack.Screen name="(customer)"    options={{ headerShown: false }} />
         <Stack.Screen name="(admin)"       options={{ headerShown: false }} />
         <Stack.Screen name="(super-admin)" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)"        options={{ headerShown: false }} />
-        {/* Full-screen dedicated conversation thread */}
         <Stack.Screen
           name="conversation"
           options={{
@@ -69,46 +65,72 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
-  // Restore session from SecureStore on first mount
   const restoreSession = useAuthStore((s) => s.restoreSession);
+  const authStatus = useAuthStore((s) => s.status);
+
+  const [showSplashOverlay, setShowSplashOverlay] = useState(true);
+  const [minDelayPassed, setMinDelayPassed] = useState(false);
+  const splashFadeAnim = useRef(new Animated.Value(1)).current;
+
+  // Hide native OS launch screen immediately so our full-screen cover splash artwork renders edge-to-edge on Android & iOS
+  useEffect(() => {
+    SplashScreen.hideAsync().catch(() => {});
+    const minTimer = setTimeout(() => {
+      setMinDelayPassed(true);
+    }, 950);
+    return () => clearTimeout(minTimer);
+  }, []);
 
   useEffect(() => {
     if (loaded || error) {
-      restoreSession()
-        .catch(() => {})
-        .finally(() => {
-          SplashScreen.hideAsync().catch(() => {});
-        });
+      restoreSession().catch(() => {});
     }
   }, [loaded, error]);
 
-  // Safety fallback: ensure splash screen always hides even if network hangs
-  useEffect(() => {
-    const fallbackTimer = setTimeout(() => {
-      SplashScreen.hideAsync().catch(() => {});
-    }, 3500);
-    return () => clearTimeout(fallbackTimer);
-  }, []);
+  const isAppReady = Boolean((loaded || error) && authStatus !== 'loading' && minDelayPassed);
 
-  if (!loaded && !error) {
-    return (
-      <View style={{ flex: 1, backgroundColor: '#000000' }}>
-        <Image
-          source={require('../assets/images/splash.png')}
-          style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
-          resizeMode="cover"
-        />
-      </View>
-    );
-  }
+  useEffect(() => {
+    if (!isAppReady || !showSplashOverlay) return;
+    Animated.timing(splashFadeAnim, {
+      toValue: 0,
+      duration: 280,
+      useNativeDriver: true,
+    }).start(() => {
+      setShowSplashOverlay(false);
+    });
+  }, [isAppReady, showSplashOverlay, splashFadeAnim]);
 
   return (
-    <SafeAreaProvider style={{ flex: 1 }}>
-      <ThemeProvider>
-        <ToastProvider>
-          <RootStackNavigation />
-        </ToastProvider>
-      </ThemeProvider>
-    </SafeAreaProvider>
+    <View style={{ flex: 1, backgroundColor: '#000000' }}>
+      {(loaded || error) && (
+        <SafeAreaProvider style={{ flex: 1 }}>
+          <ThemeProvider>
+            <ToastProvider>
+              <RootStackNavigation />
+            </ToastProvider>
+          </ThemeProvider>
+        </SafeAreaProvider>
+      )}
+
+      {showSplashOverlay && (
+        <Animated.View
+          pointerEvents={isAppReady ? 'none' : 'auto'}
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: '#000000',
+              opacity: splashFadeAnim,
+              zIndex: 99999,
+            },
+          ]}
+        >
+          <Image
+            source={require('../assets/images/splash.png')}
+            style={{ width: '100%', height: '100%' }}
+            resizeMode="cover"
+          />
+        </Animated.View>
+      )}
+    </View>
   );
 }
